@@ -1,0 +1,1011 @@
+% ============================================================================
+% Springer Nature LNCS submission.
+%
+% Every measured quantity in this file is a macro from generated_macros.tex, and
+% every table comes from generated_tables.tex. Both are produced by make_tables.py
+% from the JSON the pipeline itself writes. Do not type a result into this file:
+% if it is not in those files, it is not measured.
+%
+% Build:  ./build.sh
+% ============================================================================
+\documentclass[runningheads,a4paper]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+% The LNCS column is narrower than IEEE's, and several of the compound terms here
+% ("correspondence-free", "PointRNN/PointLSTM") have few break points. A small
+% emergency stretch costs nothing visible and removes the overfull lines.
+\emergencystretch=1.5em
+\hyphenation{cor-res-pon-dence Point-RNN Point-LSTM re-con-struc-tion de-for-ma-tion}
+
+% Three lengths from one source, because LNCS page limits differ by venue. Check the
+% call for papers: some count references, some do not.
+%
+%   \compacttrue  (default)  18 pages = 14 of body + 4 of references. The submission.
+%                            Fits a 15-page limit that excludes references, which is
+%                            MIUA's convention; see README.md if a venue counts them.
+%   \compactfalse            20 pages = 16 + 4. The same paper with the cost-of-
+%                            inference and failure-localisation sections restored.
+%   \fulltrue                23 pages. Everything, for arXiv or the project report.
+%
+% \iffull only ever adds evidence, never claims: each item it restores is a table or
+% figure whose numbers the shorter builds already state in their text. The pipeline
+% schematic and the per-recording reconstruction table are NOT gated: a paper about
+% nine modules needs its schematic in every build, and the reconstruction spread is
+% evidence for a claim made in the text. \ifcompact is
+% the one that removes argument -- two sections, and the long form of the root-cause
+% analysis -- so it is a separate switch and is documented in README.md.
+\newif\iffull
+\fullfalse
+
+% \compacttrue additionally drops the two sections whose findings are about the
+% pipeline rather than the method -- cost of inference, and failure localisation with
+% its figure -- for venues that cap at twelve pages. Their results stay in the
+% extended build. This is the first point at which the switch removes an argument
+% rather than an illustration, which is why it is separate from \iffull.
+\newif\ifcompact
+\compacttrue
+
+\input{generated_macros}
+
+\begin{document}
+
+\title{From Reconstruction to Anticipation: Self-Supervised Forecasting of Future
+Tissue Geometry in Monocular Laparoscopic Video}
+
+\titlerunning{Self-Supervised Forecasting of Future Tissue Geometry}
+
+\author{Ahmad Rashad \and Shehroz Kashif \and Humair Khan \and Akhtar Jamil}
+
+\authorrunning{A. Rashad et al.}
+
+% LNCS prints a contact address here. The institutional addresses are deliberately
+% left for the authors to fill in: guessing them from roll numbers would put wrong
+% addresses on a submitted paper.
+\institute{Department of Computer Science, FAST National University of Computer
+and Emerging Sciences, Islamabad, Pakistan\\
+\email{<corresponding author address>}}
+
+\maketitle
+
+% ============================================================================
+\begin{abstract}
+Gaussian-splatting methods now reconstruct deforming endoscopic tissue at high
+fidelity in real time, but every such system is \emph{retrospective}: it describes
+deformation already observed and says nothing about deformation that has not happened
+yet. Work that does anticipate the surgical future predicts pixels and is conditioned
+on instrument actions. We approach the same shift from the geometry side. Our pipeline
+reconstructs a monocular laparoscopic recording as a deformable Gaussian field,
+extracts a time-consistent trajectory of \numAnchors{} tracked tissue points, turns it
+into \numTrainWindows{} self-supervised windows, and trains a conditional denoising
+diffusion model on the residual to constant-velocity extrapolation, conditioned
+jointly on observed geometry and on the requested horizon, without clinical, action or
+instrument annotation. Against five classical estimators and five learned predictors
+under one protocol and two metrics it ranks \oursRank{} of \nMethods{}, at \oursMPE{}
+Mean Point Error against \naiveMPE{} for assuming no motion. Paired over the
+\nRecordings{} recordings the margin over every baseline is significant after
+Holm--Bonferroni correction ($p\le\worstPaired{}$), with a median per-recording
+reduction of \medianGainStatic{}\,\% over assuming no motion and \medianGainNext{}\,\%
+over the strongest learned alternative. The decisive
+finding is the cause rather than the ranking: when the target is a small difference
+between large coordinates, the representation handed to the encoder decides whether
+the problem is learnable at all, and changing it moved the same architecture from
+indistinguishable from the static baseline to leading the comparison. Sampled futures
+are calibrated ($r=\calibCorr{}$ between predicted spread and realised error). We also
+report where the method fails: constant velocity is still better one frame ahead, and
+from step~\rolloutCross{} of a free rollout so is assuming no motion at all.
+
+\keywords{Surgical vision \and 4D reconstruction \and Gaussian splatting \and
+Denoising diffusion \and Deformation forecasting \and Uncertainty calibration}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+
+Minimally invasive surgery is the standard of care for a wide range of abdominal
+procedures and is, in the common case, performed through a single monocular
+laparoscope. That instrument delivers a high-resolution view of the operative field
+and nothing else: no depth, no three-dimensional structure, and no indication of how
+the tissue in view will respond to the forces about to be applied to it. Surgeons
+compensate through training and intuition, at a cognitive load that contributes to
+complications including inadvertent tissue damage and incomplete resection margins.
+
+Computational reconstruction has progressed quickly toward supplying the first of
+those missing quantities: neural radiance fields were adapted to deformable
+endoscopic tissue~\cite{wang2022endonerf}, accelerated by factored spatio-temporal
+representations~\cite{ruan2023lerplane}, and then largely superseded by 3D Gaussian
+Splatting~\cite{kerbl2023gaussian}, whose surgical
+variants~\cite{liu2024endogaussian,yang2024deform3dgs} reconstruct deforming tissue at
+real-time rates and high photometric fidelity. These systems share a limitation that
+is structural rather than incidental: all of them are retrospective. They answer what
+the tissue \emph{did}, given video of it doing so, and none answers what the tissue is
+\emph{about to do}. For intraoperative guidance the second question is at least as
+consequential as the first, and it is the question this work addresses.
+
+Three properties separate it from superficially similar tasks. No ground-truth
+deformation labels exist in clinical recordings, so any predictor must be trained
+self-supervised from the reconstruction itself. The quantity to be predicted is very
+small --- inter-frame displacement is well under one percent of the magnitude of the
+coordinates carrying it, one to two pixels projected, against the unit-scale noise of
+a generative process. And soft tissue deformation is genuinely stochastic under
+instrument contact, so a single point estimate discards information a guidance system
+needs.
+
+\subsubsection{Contributions.}
+\begin{enumerate}
+\item A complete pipeline from monocular video to forecast geometry, with a
+      conditional diffusion formulation over geometric displacement conditioned
+      jointly on observed geometry and on the prediction horizon, and a residual
+      target that bounds the predictor's failure mode from below by a classical
+      estimator. No clinical, action or instrument annotation is used
+      (Sections~\ref{sec:system} and~\ref{sec:predict}).
+\item A controlled comparison against five classical estimators and five learned
+      predictors --- including PointRNN~\cite{fan2019pointrnn}, the closest published
+      method --- under a single protocol, reported with both a correspondence-free
+      and a correspondence-aware metric
+      (Sections~\ref{sec:setup} and~\ref{sec:results}).
+\item A root-cause diagnosis of a scale-induced failure mode, and its repair: when
+      the prediction target is a small difference between large coordinates, an
+      encoder given raw coordinates degenerates to the conditional mean. We give the
+      mechanism, the representation that removes it, and the measurement on both
+      sides of the change (Section~\ref{sec:rootcause}).
+\item A calibrated uncertainty estimate ($r=\calibCorr{}$ between predicted spread and
+      realised error), which no other method in our comparison supplies, together with
+      an explicit account of where the method fails: the horizon past which a learned
+      prior is worse than assuming nothing moves, how much of the motion is left
+      unexplained at each horizon, and what the supervision target does and does not
+      establish\ifcompact{} (Sections~\ref{sec:pixels}--\ref{sec:circularity})\else{};
+      and the sampler setting that costs five times more compute than necessary and
+      the observation window that is longer than the evidence supports
+      (Sections~\ref{sec:rollout}--\ref{sec:cost})\fi.
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsubsection{From radiance fields to deformable Gaussian primitives.}
+Neural radiance fields~\cite{mildenhall2020nerf} made photometric scene fitting
+practical, and EndoNeRF~\cite{wang2022endonerf} brought them to surgery by
+conditioning the field on time to model tissue deformation, from stereo input at hours
+per scene. LerPlane~\cite{ruan2023lerplane} factorised the 4D volume into orthogonal
+feature planes and reduced that to minutes. The representation then changed:
+3D Gaussian splatting~\cite{kerbl2023gaussian} replaced implicit fields with explicit
+anisotropic primitives that rasterise in real time, and Deformable
+3DGS~\cite{yang2024deformable3dgs} extended them to monocular dynamic scenes by
+warping one canonical set of Gaussians through a learned deformation field --- the
+formulation our reconstruction stage adopts, and the property that makes per-Gaussian
+trajectories available at all. In surgery, Endo-4DGS~\cite{huang2024endo4dgs} first
+removed the stereo requirement by substituting a monocular depth prior for stereo
+depth; EndoGaussian~\cite{liu2024endogaussian} reached real-time rendering with
+depth-guided initialisation, and its successor~\cite{liu2025foundation} distils
+several vision foundation models, including the monocular depth
+estimator~\cite{yang2024depthanythingv2} we also use;
+Deform3DGS~\cite{yang2024deform3dgs} added per-Gaussian flexible deformation
+modelling. Two 2025 works address the artefacts that dominate endoscopic
+video specifically --- semantic feature
+distillation~\cite{chen2025featureendogaussian} and specular-highlight suppression
+with spatially adaptive deformation~\cite{gao2025endordgs}; we address the instrument
+problem from the loss side instead, by masking. Our reconstruction stage is a faithful
+member of this family rather than a contribution over it, and
+Section~\ref{sec:recon} positions our monocular results against the published ones.
+\emph{Every method in this paragraph stops at the last observed frame.}
+
+\subsubsection{Surgical anticipation in image space.}
+A separate line predicts the surgical future directly in pixels. Gao
+\textit{et al.}~\cite{gao2021futureframe} forecast future frames of robotic surgical
+video with a ternary-prior variational autoencoder, and
+SurgVista~\cite{pan2026surgvista} extends this to long-horizon, action-conditioned
+world modelling. Both predict appearance and both condition on instrument actions, so
+neither yields a geometric quantity in which a guidance system can measure distances,
+and neither operates without action supervision.
+
+\subsubsection{Point cloud sequence forecasting.}
+The closest formulation of our task outside surgery is point cloud prediction.
+PointRNN~\cite{fan2019pointrnn} aggregates the previous frame's hidden states over
+spatial neighbours together with the displacement to each, in place of the matrix
+products of a recurrent cell; MoNet~\cite{lu2021monet} added explicit motion features,
+PCPNet~\cite{luo2023pcpnet} replaced recurrence with a transformer, and Mersch
+\textit{et al.}~\cite{mersch2021selfsupervised} used 3D spatio-temporal convolutions
+on range images. All target outdoor LiDAR, where motion is metres rather than
+millimetres, scenes are predominantly rigid, and point identity is \emph{not}
+preserved between scans --- hence correspondence must be inferred geometrically, and
+Chamfer Distance~\cite{fan2017pointset} is the standard score. We implement PointRNN
+as our principal learned baseline.
+
+\subsubsection{Diffusion models for 3D and for forecasting.}
+Luo and Hu~\cite{luo2021diffusionpc} first applied denoising
+diffusion~\cite{ho2020ddpm,nichol2021improved,song2021ddim} to 3D point clouds; our
+denoiser is a conditional, temporally-grounded instance of that idea. For forecasting,
+diffusion has been applied to pedestrian and vehicle
+trajectories~\cite{mao2023leapfrog,bae2024singulartrajectory}, its advantage being a
+distribution over futures rather than a point estimate. Diffusion has also been applied to video prediction
+directly~\cite{hoppe2022videodiffusion} and, in the geometric setting closest to ours,
+to trajectories carrying spatial structure~\cite{han2024geometrictrajectory}. In the
+medical domain, deformation has long been modelled as a learned registration
+field~\cite{dalca2019diffeomorphic}, and Xie
+\textit{et al.}~\cite{xie2025liverdiffusion} condition a point cloud diffusion model
+on a single X-ray projection to recover liver surface deformation --- but they
+estimate the \emph{current} deformed state from an observation of it, not a future
+state from past states. We adopt the v-parameterisation~\cite{salimans2022progressive}
+and Min-SNR weighting~\cite{hang2023minsnr}, both necessary at our displacement
+scale.
+
+\ifcompact\else
+\subsubsection{Concurrent work inside Gaussian representations.}
+Two preprints appeared while this work was being prepared, both moving in the
+direction argued for here. SurgGMF~\cite{surggmf2026} forecasts future Gaussian
+\emph{motion states} five steps ahead and renders them as anticipatory views; its
+stated aim is the shift this paper argues for, and we make no claim to priority over
+it. Three methodological differences remain: it is supervised by the Gaussian states
+of a trained Deform3DGS teacher, which its authors note should not be read as physical
+tissue trajectories; it is scored on render quality, so a forecast is judged by how
+the image looks rather than by where the tissue has gone; and it emits a single point
+forecast. The second preprint~\cite{obsref2026} predicts only instrument-induced
+deformation but consumes the preplanned future tool trajectory as an input, which the
+annotation-free constraint adopted here rules out, so the two target different
+deployment assumptions rather than competing directly.
+\fi
+
+\subsubsection{The gap.}
+Surgical reconstruction is retrospective; surgical anticipation predicts pixels and
+needs action labels; point cloud forecasting targets rigid outdoor scenes without
+correspondence or uncertainty; medical point cloud diffusion estimates present rather
+than future deformation; concurrent Gaussian motion
+forecasting~\cite{surggmf2026} does predict forward but is scored on rendered
+appearance and returns a point estimate; and concurrent tool-driven
+forecasting~\cite{obsref2026} predicts geometry but is given the future tool path. What
+remains unoccupied is the combination this paper targets: future 3D tissue geometry,
+from monocular video, learned without annotation, scored geometrically, and
+accompanied by a calibrated per-prediction uncertainty.\iffull{} Table~\ref{tab:positioning}
+states this column by column.\fi{} We claim that combination, not the idea of surgical
+forecasting, which is now being pursued from several directions at once.
+
+\iffull
+\begin{table}[t]
+\caption{Positioning against adjacent lines of work, including two concurrent
+preprints. The contribution is the combination in the final row --- and in particular
+the last two columns together --- not any single column.}
+\label{tab:positioning}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}%
+\begin{tabular}{@{}L{3.3cm}cL{2.2cm}L{2.1cm}c@{}}
+\hline\noalign{\smallskip}
+Line of work & Future? & Output space & Supervision & Uncert. \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+Surgical 4D reconstruction \cite{wang2022endonerf,liu2024endogaussian,yang2024deform3dgs}
+  & no & 3D geometry & self-supervised & -- \\
+Surgical video anticipation \cite{gao2021futureframe,pan2026surgvista}
+  & yes & 2D pixels & actions & no \\
+Point cloud forecasting \cite{fan2019pointrnn,lu2021monet,luo2023pcpnet}
+  & yes & 3D, rigid, outdoor & self-supervised & no \\
+Medical point cloud diffusion \cite{xie2025liverdiffusion}
+  & no & 3D points & patient-specific & no \\
+Gaussian motion forecasting \cite{surggmf2026}
+  & yes & rendered views & teacher model & no \\
+Tool-driven forecasting \cite{obsref2026}
+  & yes & 3D tissue geom. & planned tool path & no \\
+\noalign{\smallskip}\hline\noalign{\smallskip}
+\textbf{This work} & \textbf{yes} & \textbf{3D tissue geom.} & \textbf{none}
+  & \textbf{calib.} \\
+\noalign{\smallskip}\hline
+\end{tabular}
+\end{table}
+\fi
+
+% ============================================================================
+\section{Method}
+\label{sec:system}
+
+The system is nine modules. Modules 1--3 reconstruct the scene and recover a
+time-consistent trajectory; modules 4--6 exploit that trajectory to forecast geometry
+the camera has not yet observed; modules 7--9 evaluate the result and deliver it.
+No module uses clinical, action or instrument annotation. Fig.~\ref{fig:pipeline} is
+the schematic, and this section describes modules 1--6; the evaluation modules are
+described with their results.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=1pt, align=center, font=\scriptsize,
+              minimum height=11mm, text width=25mm, inner sep=2pt},
+  lbl/.style={font=\scriptsize\itshape, align=right, text width=20mm}]
+
+% --- reconstruction, retrospective, as in prior work -----------------------
+\node[lbl] (l1) at (0,0)   {Reconstruction\\ \textup{(prior work)}};
+\node[box] (m1) at (2.8,0) {\textbf{M1}\\Frames, depth prior,\\tool masks};
+\node[box] (m2) at (5.7,0) {\textbf{M2}\\Deformable 4D\\Gaussian field};
+\node[box] (m3) at (8.6,0) {\textbf{M3}\\Trajectory $\mathcal{T}\!\in\!\mathbb{R}^{F\times G\times3}$,\\identity preserved};
+
+% --- prediction, the contribution ------------------------------------------
+\node[lbl] (l2) at (0,-1.9)   {Prediction\\ \textup{(this work)}};
+\node[box] (m4) at (2.8,-1.9) {\textbf{M4}\\Self-supervised\\windows};
+\node[box] (m5) at (5.7,-1.9) {\textbf{M5}\\Conditional\\diffusion predictor};
+\node[box] (m6) at (8.6,-1.9) {\textbf{M6}\\Sampling, calibration,\\uncertainty};
+
+% --- evaluation and delivery ----------------------------------------------
+\node[lbl] (l3) at (0,-3.8)   {Evaluation\\ \textup{and delivery}};
+\node[box] (m7) at (2.8,-3.8) {\textbf{M7}\\Eleven-method\\comparison};
+\node[box] (m8) at (5.7,-3.8) {\textbf{M8}\\Ablations and\\cost of inference};
+\node[box] (m9) at (8.6,-3.8) {\textbf{M9}\\Interactive\\demonstrator};
+
+\foreach \a/\b in {m1/m2, m2/m3, m4/m5, m5/m6, m7/m8, m8/m9} \draw[->] (\a) -- (\b);
+
+\begin{scope}[on background layer]
+  \node[fill=black!5,  rounded corners, fit=(m1)(m3), inner sep=3pt] (ph1) {};
+  \node[fill=black!12, rounded corners, fit=(m4)(m6), inner sep=3pt] (ph2) {};
+  \node[fill=black!5,  rounded corners, fit=(m7)(m9), inner sep=3pt] (ph3) {};
+\end{scope}
+\draw[->] (ph1.south) -- node[right, font=\scriptsize\itshape, inner sep=1.5pt]
+          {trajectory is the supervision} (ph2.north);
+\draw[->] (ph2.south) -- (ph3.north);
+\end{tikzpicture}}
+\caption{The nine modules. Modules 1--3 reconstruct retrospectively and are a faithful
+application of prior work; what they contribute is the identity-preserving trajectory,
+which modules 4--6 use as self-supervision to forecast geometry the camera has not yet
+observed. Modules 7--9 evaluate and deliver it. No module consumes clinical, action or
+instrument annotation. Section~\ref{sec:recon} reports modules 1--3,
+Sections~\ref{sec:accuracy} onward modules 4--7, and
+Section~\ref{sec:discussion} the demonstrator.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Reconstruction and trajectory extraction}
+
+\subsubsection{Stages 1--3: reconstruction and trajectory extraction.}
+Frames are extracted at fixed stride, normalised to $640\times360$ and filtered for
+sharpness; with no stereo pair or depth sensor available, geometry is initialised from
+monocular depth priors~\cite{yang2024depthanythingv2}, and instruments are segmented by
+an HSV detector and excluded from the photometric and depth objectives, since
+instrument pixels are not tissue. Learned instrument
+segmentation~\cite{kwon2021instrument} would be stronger, and is the obvious upgrade;
+the colour detector was retained because it needs no training data and the mask is
+used only to withhold gradient, never to make a clinical statement. The scene is then represented by anisotropic 3D
+Gaussians~\cite{kerbl2023gaussian} with degree-3 spherical-harmonic appearance, and a
+deformation network conditioned on a positional encoding of position and time, together
+with a per-frame latent code, predicts per-Gaussian offsets in position, scale and
+rotation, so one canonical set of primitives is warped to every frame. Optimisation
+combines $L_1$ photometric, SSIM~\cite{wang2004ssim}, masked depth and regularisation
+terms with periodic densification and pruning. Because the deformation network warps \emph{one} canonical
+set of primitives, every Gaussian retains its identity across all frames: evaluating
+the deformation at each timestep yields a trajectory tensor
+$\mathcal{T}\in\mathbb{R}^{F\times G\times 3}$ in which column $g$ is the path of one
+physical piece of tissue through time. \emph{This property is what makes the prediction
+stage possible}, and it distinguishes our setting from the LiDAR forecasting
+literature, where no such correspondence exists.
+
+\subsubsection{Stage 4: self-supervised deformation dataset.}
+Farthest-point sampling~\cite{qi2017pointnetpp} over visible Gaussians selects
+$N=\numAnchors{}$ spatially
+representative anchors, applied once so identity is preserved. Each recording is
+temporally smoothed by a Savitzky--Golay filter~\cite{savitzky1964smoothing} whose
+window is selected per video,
+because the raw trajectory is dominated by reconstruction noise. Sliding windows of $W=\ctxWindow{}$ observed frames are paired with targets at
+horizons $k\in\{\predSteps{}\}$, giving \numTrainWindows{} training and
+\numValWindows{} held-out windows under a temporal split (\valFrac{}\,\%, seed
+\dataSeed{}) within each recording, so every evaluated window occurs strictly later
+than every training window from the same video. A per-recording scale equalisation
+stops high-motion sequences dominating; all reported metrics undo it, and so share
+one space of normalised scene units.
+
+\subsection{Conditional diffusion predictor}
+\label{sec:predict}
+
+\subsubsection{Target.}
+We predict displacement, not position: predicting absolute coordinates from noise
+failed by two orders of magnitude in preliminary work, generating $N$ spatially
+coherent points being a far harder problem than generating the small correction
+separating consecutive frames. We go further and predict the \emph{residual} to
+constant-velocity extrapolation,
+\begin{equation}
+x_0 = \Big(G_{t+k} - \big[G_t + (G_t - G_{t-1})\,k\big]\Big)\cdot s ,
+\label{eq:residual}
+\end{equation}
+so a predictor degenerating to zero output reproduces constant velocity rather than
+the static baseline. This bounds the failure mode from below by a measurably stronger
+estimator and directs capacity to what linear extrapolation cannot express.
+
+\subsubsection{Input representation.}
+The context is presented as motion, not position. Stage~3 normalises coordinates to
+$[-1,1]$, while one frame of tissue displacement has standard deviation
+$\approx\!4\times10^{-3}$ in that space: the quantity to be predicted is under
+$1\,\%$ of the magnitude of the tensor carrying it. A pointwise encoder reading raw
+coordinates spends its capacity describing where a point lies, leaving the temporal
+transformer to recover motion by differencing tokens that agree to three significant
+figures. We instead supply, per point and per frame, the displacement relative to the
+most recent observed frame, rescaled to unit variance and concatenated with that
+frame's absolute position so spatially varying deformation stays representable:
+\begin{equation}
+c_{w} \;=\; \big[\;(G_{t-W+w} - G_{t})\,s_c \;\big\Vert\; G_{t}\;\big],
+\qquad s_c = 1/\sigma\!\left(G_{\cdot} - G_{t}\right).
+\label{eq:ctx}
+\end{equation}
+Section~\ref{sec:rootcause} reports what the alternative costs, and why we regard
+this as the single most consequential design decision in the predictor.
+
+\subsubsection{Architecture.}
+Two pointwise encoders map observed geometry and the noisy candidate into a latent
+space. A transformer~\cite{vaswani2017attention} attends along the temporal axis
+independently per point, with
+point index folded into the batch dimension, and the most recent token is taken as
+the per-point summary. Two cross-attention stages exchange information between
+observed geometry and the developing prediction in both directions, and a decoder
+emits the diffusion velocity. The model has \numParams{} parameters.
+
+\subsubsection{Horizon conditioning.}
+The horizon $k$ is embedded and added to \emph{both} branches. This is necessary, not
+cosmetic: the dataset pairs each context with targets at several horizons, so without
+$k$ the model fits a mixture over an unobserved variable, and injecting $k$ into the
+context branch is what makes a velocity-scaled estimator representable at all.
+
+\subsubsection{Training.}
+Standard denoising under the v-parameterisation~\cite{salimans2022progressive}, with
+Min-SNR-$\gamma$ weighting~\cite{hang2023minsnr} and an auxiliary term on the
+reconstructed clean target. The optimiser is AdamW~\cite{loshchilov2019adamw} under a
+cosine schedule with warmup, and an exponential moving average of weights is used at
+inference. The checkpoint reported throughout is selected on held-out Chamfer
+Distance at epoch~\ckptEpoch{}, and passes all \numQualityTests{} of the pipeline's
+pre-release quality gates.
+
+\subsection{Inference, calibration and uncertainty}
+Sampling uses DDIM~\cite{song2021ddim}. Chamfer Distance is minimised by the
+conditional mean rather than by a draw from the conditional, so we average
+\ddimSamples{} deterministic trajectories over \ddimSteps{} steps (the cost of that
+choice is quantified\ifcompact\else{} in Section~\ref{sec:cost}\fi); raising the
+stochasticity parameter instead yields
+\numHypotheses{} distinct plausible futures, whose spread is the uncertainty estimate
+of Section~\ref{sec:uncertainty}. A single scalar $\alpha_k$ per horizon, fitted by
+least squares on \calibWindows{} training-segment windows only, corrects the
+magnitude of the model's contribution at inference.
+
+\iffull
+\begin{figure}[t]\centering
+\includegraphics[width=0.82\textwidth]{figures/architecture.png}
+\caption{One forward pass of the conditional denoiser (left) and the inference and
+evaluation path that consumes its checkpoint (right). The horizon embedding is
+injected into \emph{both} branches: without it a single context window carries three
+mutually inconsistent targets, and the objective is not well posed.}
+\label{fig:architecture}
+\end{figure}
+\fi
+
+% ============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsubsection{Data and metrics.}
+\numVideos{} monocular laparoscopic recordings, \totalFrames{} frames in total, give
+\numTrainWindows{} training and \numValWindows{} held-out windows under the temporal
+split of Stage~4. Reconstruction is scored by PSNR and SSIM against the input frames.
+Prediction is scored by Chamfer Distance (CD), which ignores correspondence and is
+comparable with the point-cloud forecasting
+literature~\cite{fan2019pointrnn,lu2021monet}, and by Mean Point Error (MPE), the mean
+Euclidean distance between each point and its own future position. MPE is strictly
+harder: a prediction reproducing the correct overall shape with every point displaced
+scores well under CD and poorly under MPE. Both are in normalised scene units: monocular reconstruction fixes no metric scale,
+so no conversion to millimetres is honest. Pixels are, because Module~1's intrinsics
+are known, and Section~\ref{sec:pixels} restates the headline errors in them.
+
+\subsubsection{Baselines.}
+\emph{Classical:} static (zero-motion), constant velocity, constant acceleration via
+second-order backward differences, least-squares linear fit over the window, and a
+two-state constant-velocity Kalman filter~\cite{kalman1960filter}.
+\emph{Learned:} a multilayer perceptron, per-point GRU~\cite{cho2014gru} and
+LSTM~\cite{hochreiter1997lstm}, a deterministic
+transformer~\cite{vaswani2017attention} matched in depth and width to our temporal
+encoder, and PointRNN/PointLSTM~\cite{fan2019pointrnn}. Every learned method
+receives identical inputs, target, optimiser, schedule, batch size and epoch budget
+(\baselineEpochs{} epochs) and is reported at its best-validation checkpoint. The
+deterministic transformer is the ablation of principal interest: it differs from our
+model only in lacking the generative formulation.
+
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Reconstruction: the stage the prediction depends on}
+\label{sec:recon}
+Across \reconVideos{} recordings the mean is \reconPSNR{}\,dB PSNR and \reconSSIM{}
+SSIM~\cite{wang2004ssim}, with a wide spread --- best \reconPSNRbest{}\,dB, worst
+\reconPSNRworst{}\,dB (Table~\ref{tab:recon}) --- at \reconMinutes{}\,min of
+optimisation per recording on one T4. The spread is not noise: the two weakest
+recordings are the two with the most sustained instrument occlusion, and the weakest,
+at \reconPSNRworst{}\,dB, is also the recording on which prediction recovers least in
+image space (Section~\ref{sec:circularity}). Reconstruction quality and prediction
+quality are therefore coupled, which is the first reason this stage belongs in the
+paper rather than in a citation.
+
+\input{tab_recon}
+
+\subsubsection{Why no comparison here is a like-for-like one.}
+We state this before the numbers invite the inference. On the EndoNeRF
+benchmark~\cite{wang2022endonerf} the Gaussian methods of
+Section~\ref{sec:related} report in the mid-to-high thirties ---
+EndoGaussian~\cite{liu2024endogaussian} reports 37.85\,dB --- and on the stereo
+StereoMIS sequences Deform3DGS~\cite{yang2024deform3dgs} reports 30.48\,dB,
+EndoGaussian 30.25\,dB and LerPlane~\cite{ruan2023lerplane} 29.46\,dB. None of those
+numbers is comparable with ours. They are measured on different recordings, most of
+them with stereo depth as supervision where we have a monocular
+prior~\cite{yang2024depthanythingv2}, and the benchmark sequences are short, centred
+and far less occluded than our clinical clips. \emph{We therefore make no
+state-of-the-art claim for this stage and no claim of parity.} The claim we do make is
+narrow and sufficient for what follows: monocular reconstruction at this fidelity
+yields identity-preserving trajectories dense enough to train a predictor on, which
+Sections~\ref{sec:accuracy} onward then test directly. Making the reconstruction
+figures comparable requires running the pipeline on EndoNeRF itself, which is written
+and not yet run, and is named as such in Section~\ref{sec:limitations}.
+LPIPS~\cite{zhang2018lpips} is the metric we would add alongside PSNR and SSIM in that
+run.
+
+\subsection{Prediction accuracy}
+\label{sec:accuracy}
+\input{tab_comparison}
+Table~\ref{tab:comparison} reports the comparison under the protocol of
+Section~\ref{sec:setup}. Our predictor scores \oursMPE{} Mean Point Error and
+\oursCD{} Chamfer Distance against \naiveMPE{} for the static baseline, placing
+\oursRank{} of \nMethods{} methods; the strongest alternative is \nextMethod{} at
+\nextMPE{}. The margins are \gainOverStatic{}\,\% over assuming no motion,
+\gainOverCV{}\,\% over constant velocity, and \gainOverNext{}\,\% over
+\nextMethod{}.
+
+The horizon decomposition qualifies the headline. One frame ahead we are \emph{not}
+the most accurate method: constant-velocity extrapolation is, at \cvOneMPE{} against
+our \oursOneMPE{}, with constant acceleration within a thousandth of us. By three
+frames both have collapsed --- constant velocity is then beaten even by assuming no
+motion --- while the learned methods degrade gracefully, and our margin over the
+horizon range follows from that. Which family wins is a property of the prediction
+horizon, not of any architecture: a system for intraoperative use should select its
+estimator accordingly, and a deployment that only ever needs the next frame should use
+constant velocity and spend nothing on a model.
+
+\textbf{The pooled margin understates the effect, and is not the right statistic.}
+Pooling over \numValWindows{} windows weights the two high-motion recordings heavily;
+pairing over recordings asks whether the margin is an effect or an artefact of
+averaging. Paired across the \nRecordings{} recordings we beat \nextMethod{} on
+\winsNext{} of them, by a median \medianGainNext{}\,\% rather than the pooled
+\gainOverNext{}\,\%, at $p=\pNext{}$ (two-sided exact Wilcoxon signed-rank
+test~\cite{wilcoxon1945}); the
+median gain over the static baseline is \medianGainStatic{}\,\%, and every recording
+improves on it (Fig.~\ref{fig:analysis}b). The last two columns of
+Table~\ref{tab:comparison} give this per baseline: \pairedAllSignificant{} ten are
+significant after Holm--Bonferroni correction~\cite{holm1979}, the largest adjusted
+$p$ being
+\worstPaired{}, and five sit at \minPaired{}, the smallest two-sided $p$ the test can
+return at $n{=}\nRecordings{}$.
+
+\iffull
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/comparison.pdf}
+\caption{The controlled comparison of Table~\ref{tab:comparison}. (a) Accuracy against
+horizon: constant velocity is ahead of us at $k{=}1$ and collapses by $k{=}3$, which is
+the crossing the text describes. (b) Accuracy against parameter count: the margin over
+\nextMethod{} is bought with two orders of magnitude more parameters.}
+\label{fig:comparison}
+\end{figure}
+\fi
+
+\subsection{What the errors are in pixels}
+\label{sec:pixels}
+A reader cannot picture \oursMPE{} normalised scene units. Projecting the exported
+trajectory of \pxWorkspace{} through Module~1's pinhole ($\camWidth\times\camHeight$,
+$\camFov^{\circ}$ field of view, mean tracked depth \meanDepth{}) gives \pxPerUnit{}
+pixels per scene unit; projecting prediction and ground truth separately and comparing
+gives \pxPerUnitMeasured{}, so the scalar is good to a few per cent. Other recordings
+share these intrinsics but not this depth, so the figures below are one recording's
+geometry applied to the pooled errors, not a global conversion.
+
+\ifcompact\else In those units the task is small and the result is modest. One frame ahead the tissue
+moves \motionPxOne{}\,px and we are wrong by \oursPxOne{}\,px, so
+\residualFracOne{}\,\% of the motion is still unexplained; constant velocity is wrong
+by \cvPxOne{}\,px over the same step. By three frames the motion is \motionPxThree{}\,px
+and our error \oursPxThree{}\,px, leaving \residualFracThree{}\,\%. Pooled over
+horizons we are wrong by \oursPxOverall{}\,px against \naivePxOverall{}\,px for
+assuming no motion. Stating it this way is deliberate: a reader who sees a
+\gainOverStatic{}\,\% improvement should also see that the absolute quantity being
+improved is sub-pixel at one frame and that most of the motion remains unpredicted at
+three. The claim this paper defends is that a learned prior recovers a measurable and
+statistically significant part of this motion, not that the problem is solved.\fi
+\ifcompact One frame ahead the tissue moves \motionPxOne{}\,px and we are wrong by
+\oursPxOne{}\,px, leaving \residualFracOne{}\,\% of the motion unexplained against
+\cvPxOne{}\,px for constant velocity; by three frames the motion is
+\motionPxThree{}\,px and our error \oursPxThree{}\,px. Pooled, we are wrong by
+\oursPxOverall{}\,px against \naivePxOverall{}\,px for assuming no motion: a
+measurable and significant part of a sub-pixel quantity, not a solved problem.\fi
+
+\subsection{Direction versus magnitude}
+\label{sec:dirmag}
+Accuracy alone cannot distinguish a predictor that has learned nothing from one that
+has learned where tissue is going but not how far. Decomposing the predicted
+displacement into a direction and a magnitude separates them, and that decomposition
+is what makes Section~\ref{sec:rootcause} legible.
+
+\input{tab_direction}
+Table~\ref{tab:direction} reports both components. Predicted and true displacement
+agree directionally at $\cos=\cosOne{}$ one frame ahead, \cosTwo{} at two and
+\cosThree{} at three, and over the same range the predicted magnitude is within a few
+per cent of the truth, at a ratio of \magRatioOne{} one frame ahead and
+\magRatioThree{} at three. Both components are recovered, which is precisely what the
+earlier formulation of this predictor failed to do.
+
+The fitted magnitude correction is consequently close to unity at every horizon
+($\alpha_1=\alphaOne{}$, $\alpha_2=\alphaTwo{}$, $\alpha_3=\alphaThree{}$) and helps
+only at $k{=}1$, by about two per cent, while being marginally harmful at $k{=}2$ and
+$k{=}3$; we therefore report the uncalibrated model throughout, and keep the
+correction here as a negative result. It mattered when the magnitude was wrong.
+
+Within the denoising process itself, directional agreement is already
+\denoiseCosFirst{} at the first of the \ddimSteps{} DDIM steps and \denoiseCosLast{}
+at the last, never falling below \denoiseCosMin{}\iffull{}
+(Fig.~\ref{fig:denoising})\fi{}. The
+sampler refines a motion field whose direction is established almost immediately
+rather than assembling one out of noise.
+
+\subsection{Root cause: a signal below the scale of its own input}
+\label{sec:rootcause}
+The direction--magnitude split is a symptom. The cause is an input-scaling defect,
+and naming it is the most transferable result we report.
+
+\iffull\input{tab_earlier}\fi
+\ifcompact
+An earlier formulation, identical in every other respect, gave the context encoder
+absolute normalised coordinates rather than the relative form of (\ref{eq:ctx}).
+Under the ratio quantified there a pointwise encoder cannot separate motion from
+position, and the squared-error-optimal fallback is the conditional mean of the
+displacement --- approximately zero for tissue motion. It behaved exactly so,
+tracking the static baseline to the fourth decimal place at $k{=}1$ and $k{=}2$
+($0.0093$ against $0.0093$, $0.0165$ against $0.0165$ Chamfer Distance) while
+directional agreement stayed strongly positive. Two observations select this over the
+alternatives: the deficit was uniform in $k$, where a capacity limit would worsen with
+horizon, and every learned baseline in Table~\ref{tab:comparison} already receives
+relative context, so all of them --- including a \nextParams{}-parameter perceptron
+--- then outperformed a \numParams{}-parameter diffusion model that did not. Adopting
+(\ref{eq:ctx}) removes the deficit and the same architecture at the same capacity
+leads Table~\ref{tab:comparison}. The working configuration also observes a longer
+window and is selected later, so the pair bounds three changes rather than one.
+\else
+An earlier formulation, identical in every other respect, gave the context encoder
+absolute normalised coordinates rather than the relative form of (\ref{eq:ctx}). Under
+the ratio quantified there, a pointwise encoder cannot separate motion from position,
+and the squared-error-optimal fallback is the conditional mean of the displacement ---
+for tissue motion with approximately zero mean, approximately zero. The measured behaviour matched exactly: predictions tracked the
+static baseline to the fourth decimal place at $k{=}1$ and $k{=}2$ ($0.0093$ against
+$0.0093$, $0.0165$ against $0.0165$ Chamfer Distance) and were slightly worse at
+$k{=}3$ ($0.0225$ against $0.0222$), while directional agreement remained strongly
+positive.\iffull{} Table~\ref{tab:earlier} gives both sides of the change.\fi{}
+
+Two observations select this explanation over the alternatives. First, the deficit was
+uniform in $k$, where a capacity or data-scale limitation would worsen as the horizon
+grows. Second, every learned baseline in Table~\ref{tab:comparison} already receives
+its context expressed relative to the most recent frame, and in that earlier
+comparison all of them --- including a \nextParams{}-parameter multilayer perceptron
+--- outperformed a \numParams{}-parameter diffusion model that did not. The decisive
+variable was the input representation, not capacity, architecture or training budget.
+
+Adopting the relative form of (\ref{eq:ctx}) removes the deficit: the same
+architecture at the same capacity moves from matching the static baseline to leading
+Table~\ref{tab:comparison}. One caveat on the attribution: the working configuration
+also observes a longer context window and is selected at a later epoch, so the pair
+bounds three changes rather than isolating one.\ifcompact\else{}
+Section~\ref{sec:cost} shows the longer window to be, if anything, a small handicap,
+which strengthens the attribution;\fi{} the argument rests on the mechanism and on
+the uniformity of the original deficit in $k$, not on the pair alone.
+
+\fi
+The lesson is not local to diffusion: when the target is a small difference between
+large coordinates, the representation handed to the encoder determines whether the
+problem is learnable at all, and no amount of capacity substitutes for presenting the
+quantity of interest at a scale the first layer can resolve. The comparison protocol
+made this visible only because every method was held to identical data, budget and
+metrics; under per-method tuning the asymmetry would have been invisible.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/analysis.pdf}
+\caption{Prediction behaviour on \numVideos{} recordings at the epoch-\ckptEpoch{}
+checkpoint, redrawn from the pipeline's own result file. (a) Autoregressive rollout:
+we lead over the trained horizons and for one step past them, and the static baseline
+overtakes us at step~\rolloutCross{}. (b) Improvement over the static baseline, per
+recording, pooled over horizons --- every recording improves. (c) Mean per-point
+spread across sampled futures, which grows with horizon and correlates with realised
+error at $r=\calibCorr{}$.}
+\label{fig:analysis}
+\end{figure}
+
+\subsection{Rollout and the useful horizon}
+\label{sec:rollout}
+\iffull\input{tab_rollout}\fi
+Fig.~\ref{fig:analysis}a applies the single-step predictor autoregressively, each
+prediction becoming the next step's context\iffull{} (Table~\ref{tab:rollout} gives
+the numbers)\fi. Error accumulates with a fitted exponent of \growthExp{} --- linear,
+with no runaway divergence --- and we are the most accurate method for the first four
+steps. From step~\rolloutCross{} onward assuming no motion at all is better, by
+roughly a sixth at step~\rolloutHorizon{}, while constant velocity behaves oppositely
+and is the worst of the three from step~3 on, at \cvOverNaiveTen{} times the static
+baseline by step~\rolloutHorizon{}.
+
+Two things follow. A deployment rule: nothing here supports running the predictor
+further ahead than the horizons it was trained for, and a system that does so should
+fall back to the static baseline at step~\rolloutCross{}. And a diagnosis: rolled-out
+predictions are far smoother than real tissue (mean absolute acceleration \accModel{}
+against \accTruth{}, a ratio of \accRatio{}), so the model is not diverging but
+converging onto an over-smooth trajectory that loses the high-frequency component of
+real deformation --- the expected failure of a conditional mean under accumulating
+uncertainty, and why the error curve flattens rather than explodes.
+
+\subsection{Uncertainty calibration}
+\label{sec:uncertainty}
+Sampling the model repeatedly from one context yields \numHypotheses{} distinct
+futures whose spread correlates with the realised error at $r=\calibCorr{}$ and grows
+monotonically with horizon (Fig.~\ref{fig:analysis}c). Averaging them beats any single
+draw --- Chamfer Distance falls from \meanHypCD{} for the mean individual hypothesis
+to \meanCDofMean{} for the mean geometry --- while an oracle picking the best of
+\numHypotheses{} would reach \bestOfNCD{}, \bestOfNGain{}\,\% better than the average
+draw, which bounds what a reranking or planning stage could recover from the same
+samples. This property is independent of the ranking in
+Table~\ref{tab:comparison}: a system that reliably signals when it should not be
+relied upon is a precondition for intraoperative deployment, and no other method in
+the comparison provides one.
+
+\ifcompact\else
+\subsection{Cost of inference and length of context}
+\label{sec:cost}
+\iffull\begingroup
+\input{tab_inference}%
+\endgroup\fi
+Accuracy and compute are separable, and both are reported here against the
+configuration this pipeline actually ran\iffull{}
+(Tables~\ref{tab:inference} and~\ref{tab:context})\fi.
+
+Accuracy is monotone in neither DDIM steps nor averaged samples. The most accurate
+setting is \hpoBestSteps{} steps with \hpoBestSamples{} samples; the cheapest within
+one percent of it needs \hpoKneePasses{} forward passes. The configuration deployed in
+Modules 6 and 7 --- \ddimSteps{} steps, \ddimSamples{} samples --- uses
+\hpoDeployedPasses{} passes, five times the knee, and is \hpoDeployedPenalty{}\,\%
+\emph{less} accurate than the best, so every figure here slightly underestimates what
+this checkpoint can produce more cheaply. A longer observation window does not help
+either: retraining the backbone at each length (\ctxEpochs{} epochs, so not the
+deployed checkpoint) puts the optimum at $W=\ctxBest{}$ frames, while the
+$W=\ctxDeployed{}$ window the dataset is built with is the worst of the four tested,
+by \ctxPenalty{}\,\%, at \ctxTrainRatio{} times the training cost.
+
+\fi
+
+\subsection{What the supervision target is, and is not}
+\label{sec:circularity}
+The trajectory this model is trained and scored against is produced by the
+reconstruction of Stage~2, not measured on tissue. Nothing in a monocular recording
+provides per-point ground-truth 3D motion, which is why the pipeline is
+self-supervised at all; but it means the target carries the deformation network's
+own errors, and a predictor that learned those errors perfectly would score well here
+while telling a surgeon nothing. We state the consequence plainly rather than leave it
+for a reader to find.
+
+Three things bound the concern without removing it. The reconstruction is fitted to
+the observed frames under photometric, structural and depth terms at \reconPSNR{}\,dB
+mean PSNR, which bounds how far the target can drift from what the camera saw, though
+not what it implies about unobserved depth. Every method in
+Table~\ref{tab:comparison} is scored against the same target, so the comparison and
+its significance are untouched by this. And the reconstruction is
+\emph{retrospective}, seeing the future frame it reconstructs, whereas the predictor
+does not: the quantity predicted is at least not available to the predictor by
+construction.
+
+What settles it is an image-space evaluation: render the predicted geometry and
+compare the rendered frame against the real future frame, which depends on the
+reconstruction only through the renderer and not at all through the target.
+\ifhaveimagespace
+We ran it. Over \imOrigins{} held-out origins, \imRenders{} renders in all, the
+reconstruction of the true frame reaches \imReconPSNR{}\,dB and a static scene ---
+the last reconstructed geometry, left where it was --- reaches \imStaticPSNR{}\,dB, so
+\imHeadroom{}\,dB of headroom separates doing nothing from reconstructing the frame
+retrospectively. Our prediction reaches \imOursPSNR{}\,dB, recovering
+\imRecovered{}\,\% of that headroom; within the tissue mask, which excludes the
+background and instruments the predictor cannot move and can only be penalised for,
+it recovers \imTissueRecovered{}\,\% (\imTissueOurs{}\,dB against
+\imTissueStatic{}\,dB static, \imTissueRecon{}\,dB reconstructed).
+
+The effect is small, and it is real. Paired over the \imTissueTotal{} recordings
+rather than over the correlated renders, the predicted render beats the static scene
+on \imTissueWins{} of \imTissueTotal{} recordings inside the tissue mask, median
+$\imTissueMedian{}$\,dB, exact two-sided $p=\imTissueP{}$; on the full frame,
+\imFullWins{} of \imFullTotal{}, median $\imFullMedian{}$\,dB, $p=\imFullP{}$. It is
+also confined to short horizon: the recovered share falls from \imRecFirstK{}\,\% at
+$k=1$ to $\imRecLastK{}$\,\% at $k=\maxHorizon{}$, where the full-frame advantage is
+indistinguishable from zero ($p=\imFullLastP{}$) and only the tissue-mask one survives
+($p=\imTissueLastP{}$).
+
+Two conclusions follow, and we draw both. The geometric improvement does reach the
+image: the predicted geometry tracks the imaged tissue, not merely the
+reconstruction's own trajectory, and the circularity objection is therefore answered
+in the direction that matters. But most of the headroom to a retrospective
+reconstruction is not recovered --- \imRecovered{}\,\% of it is not a result that
+supports clinical use, and the honest reading of \imOursPSNR{}\,dB against
+\imStaticPSNR{}\,dB is that one frame ahead the prediction is a measurable refinement
+of assuming the tissue stands still, not a substitute for seeing it.
+\else
+The renderer was unavailable for the run reported here, so that evidence is absent,
+and we record it as the most important missing measurement in this paper rather than
+as a minor omission.
+\fi
+
+\ifcompact\else
+\subsection{Where the error is}
+\label{sec:timeline}
+A per-moment analysis along each held-out segment (Fig.~\ref{fig:timeline}) eliminates
+two explanations for the residual error and confirms a third.
+
+It is \emph{not} preprocessing: across \numOrigins{} origins, \numOriginsDropped{} had
+a frame discarded from context or target, so Stage~1's sharpness filter cannot account
+for it. (Timing was verifiable for \timingVerified{} of \timingTotal{} recordings; the
+other three are excluded from this check alone.) Nor is it the model's own burstiness:
+of \numSpikes{} error spikes above $3.5\sigma$, \numSpikesShared{} are shared with the
+static baseline, making them properties of the tissue motion at that moment --- though
+the median recording concentrates \topExcessShare{}\,\% of its excess error in its
+worst tenth of origins.
+
+It \emph{does} grow with distance from the training split: pooled across recordings
+the Spearman correlation is $\rho=\driftRho{}$ ($p=\driftP{}$), with \driftVideos{} of
+\videosTotal{} recordings rising significantly on their own. An earlier run of this
+analysis on a weaker checkpoint found no such trend, and the change matters for
+deployment --- a model used continuously through a procedure degrades as it moves away
+from the material it was fitted on, and periodic refitting, which self-supervision
+makes cheap, is the obvious mitigation.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/timeline.pdf}
+\caption{Failure localisation along the held-out segments, redrawn from the result
+file. (a) Error relative to the static baseline against distance from the training
+split; below zero is a win for us, and the pooled trend rises
+($\rho=\driftRho{}$, $p=\driftP{}$). (b) For each recording, the share of excess error
+falling in its worst tenth of origins, against the share of origins that lose to the
+static baseline --- error is bursty, but few origins lose outright.}
+\label{fig:timeline}
+\end{figure}
+\fi
+
+% The two figures below are drawn over real endoscopic frames, so the PNGs are not in
+% the repository (../../.gitignore); fetch_figures.sh pulls them. They belong to the
+% extended build, and \IfFileExists keeps even that compiling for anyone who has not
+% run fetch_figures.sh. To put the qualitative figure in the submission instead, move
+% the \iffull below past it -- it costs the diagnostics figure above, which is the
+% one that always builds, so the default is the other way round.
+\iffull
+\IfFileExists{figures/qualitative.png}{%
+\begin{figure}[t]\centering
+\includegraphics[width=0.62\textwidth]{figures/qualitative.png}
+\caption{Predicted versus actual geometry on held-out frames of one recording, rolled
+out from frame 181. Left: the real frame. Right: the predicted motion field, magnified
+five times so that a one-pixel displacement is visible, with arrows coloured by
+agreement with the true motion. Directional agreement stays high across the rollout
+while the magnitude is progressively under-predicted, which is the behaviour
+Section~\ref{sec:rollout} quantifies.}
+\label{fig:qualitative}
+\end{figure}}{}
+
+\IfFileExists{figures/denoising.png}{%
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/denoising.png}
+\caption{The denoising trajectory for one held-out frame. Top: the noisy sample at
+six of the \ddimSteps{} DDIM steps, arrows coloured green where they move in the true
+direction. Bottom: the model's running estimate of the clean displacement. Directional
+agreement is \denoiseCosFirst{} at the first step and \denoiseCosLast{} at the last and
+never falls below \denoiseCosMin{}.}
+\label{fig:denoising}
+\end{figure}}{}
+\fi
+
+% ============================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsubsection{Scale, not architecture, is the dominant difficulty.}
+The decisive measurement of this study is not the ranking but the pair of quantities
+behind it. An earlier formulation of this model, differing only in how context reached
+the encoder, agreed directionally with the truth while its predicted magnitude
+collapsed towards zero, and scored the static baseline exactly; the present
+formulation keeps the direction ($\cos=\cosOne{}$ one frame ahead), recovers the
+magnitude (ratio \magRatioOne{}), and leads the comparison. A deficiency that looked
+like a limit of the architecture was a property of its input. At one to two pixels
+projected, the displacement is under one percent of the coordinates carrying it, so an
+error in magnitude alone suffices for a method to score no better than assuming no
+motion even when direction is substantially correct. This separates the problem from
+outdoor point cloud forecasting, where inter-frame motion is metres, and explains why
+methods transferred from that literature do not trivially succeed here.
+
+\subsubsection{What the comparison does and does not establish.}
+The ranking is reported as measured, under one protocol applied identically to every
+method, and it survives pairing over recordings and correction for multiple
+comparisons. Three things still bound what it establishes. The representation change was not
+isolated, as Section~\ref{sec:rootcause} states. The \gainOverNext{}\,\% margin over
+the strongest alternative is bought with two orders of magnitude more parameters
+(\numParams{} against \nextParams{}), which on a fixed intraoperative compute budget
+is not obviously the right trade. And the useful horizon is short. What the generative
+formulation supplies that the cheaper model does not is the calibrated spread of
+Section~\ref{sec:uncertainty}, and that, rather than the margin, is the reason to
+prefer it.
+
+\subsubsection{From a result to something a surgeon can look at.}
+The last module exists because a geometric forecast with a confidence estimate is of
+no use to anyone who cannot see it. It exports the predicted anchors, the realised
+trajectory and the per-point spread for one recording, and renders them in a
+single-file browser viewer that runs from the local filesystem with no server, no
+network and no installation --- the deployment constraint that a clinical environment
+actually imposes. Prediction and ground truth are overlaid on the frame, and spread is
+drawn per point, so the question a surgeon would ask of such a display --- \emph{how
+much should I trust this arrow} --- is answerable by looking at it. We report it as an
+artefact rather than as a result: no clinical evaluation of it has been carried out,
+and Section~\ref{sec:limitations} says what would be required before one could be.
+
+% ============================================================================
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+\subsubsection{No fully held-out recording, and a small corpus.}
+Model selection and reporting use the same held-out windows, making the figures mildly
+optimistic; reserving an entire recording would remove that bias. \numVideos{} short
+recordings is also small for a generative model, and we see overfitting to match.
+
+\subsubsection{Useful horizon, and a reconstruction-derived target.}
+The accuracy reported here is for one to \maxHorizon{} frames ahead, and nothing in
+Section~\ref{sec:rollout} supports using the predictor further out. The supervision
+target is the reconstruction's own trajectory, with the consequences set out in
+Section~\ref{sec:circularity}.
+\ifhaveimagespace
+The image-space evaluation there shows the improvement does reach the rendered frame,
+but recovers only \imRecovered{}\,\% of the headroom to a retrospective
+reconstruction, and nothing of it beyond $k=2$ on the full frame.
+\else
+The image-space evaluation that would settle what the predicted geometry corresponds
+to is the most valuable measurement still missing.
+\fi
+
+\subsubsection{No public benchmark, and limited scope.}
+Our reconstruction figures and the published stereo-supervised ones are not obtained
+on the same sequences (Section~\ref{sec:recon}), and no part of this evaluation runs
+on a public dataset, so none of these numbers is directly comparable with a published
+one. The model predicts tissue geometry only --- instrument motion, illumination and
+appearance are not modelled --- and monocular video fixes no metric scale, so errors
+are in pixels and scene units rather than the millimetres a clinical evaluation would
+require.
+
+% ============================================================================
+\section{Conclusion}
+
+We have presented a pipeline that extends monocular 4D surgical reconstruction with
+forecasting of future tissue geometry, trained without clinical, action or instrument
+annotation, and evaluated it against classical estimators and published point-cloud
+forecasting methods under a single protocol with both correspondence-free and
+correspondence-aware metrics. It is the most accurate of the \nMethods{} methods
+compared --- \gainOverStatic{}\,\% better than assuming no motion and
+\gainOverNext{}\,\% better than the strongest alternative --- and supplies a
+calibrated uncertainty estimate ($r=\calibCorr{}$) that no other method in the
+comparison provides. We report in as much detail the scale-induced failure mode that
+stood between those two states, and where the method stops working: from
+step~\rolloutCross{} of a free rollout\ifcompact\else{}, and under a sampler and
+context window the pipeline could usefully shrink\fi. A forecasting system intended for the operating theatre is only as useful
+as its account of its own limits.
+
+\begin{credits}
+\subsubsection{\ackname}
+Carried out as the final-year project of A. Rashad, S. Kashif and H. Khan at FAST
+NUCES Islamabad, supervised by A. Jamil.
+
+\subsubsection{\discintname}
+The authors have no competing interests relevant to this article.
+\end{credits}
+
+% ============================================================================
+\bibliographystyle{splncs04}
+\bibliography{refs}
+
+\end{document}

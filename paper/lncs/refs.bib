@@ -1,0 +1,427 @@
+% ============================================================================
+% References for: Predicting Future Tissue Geometry from Monocular
+%                 Laparoscopic Video
+%
+% arXiv identifiers and author lists were taken from the papers' listing pages.
+% The three entries that carried a NEEDS-CHECK were resolved on 24 November 2026
+% against the arXiv abstract pages and the TUM library record: MoNet's published
+% venue, and the author lists of the two concurrent works.
+%
+% STILL WORTH A LOOK BEFORE SUBMISSION: page numbers on the conference entries,
+% and whether either 2026 preprint has since been accepted somewhere. Both were
+% unpublished on 24 November 2026; one is under review at ICRA 2027.
+% ============================================================================
+
+% ---------- Reconstruction: radiance fields and Gaussian splatting ----------
+@article{kerbl2023gaussian,
+  title   = {3{D} {G}aussian Splatting for Real-Time Radiance Field Rendering},
+  author  = {Kerbl, Bernhard and Kopanas, Georgios and Leimk{\"u}hler, Thomas and Drettakis, George},
+  journal = {ACM Transactions on Graphics},
+  volume  = {42}, number = {4}, year = {2023},
+  note    = {arXiv:2308.04079}
+}
+
+@inproceedings{wang2022endonerf,
+  title     = {Neural Rendering for Stereo 3{D} Reconstruction of Deformable Tissues in Robotic Surgery},
+  author    = {Wang, Yuehao and Long, Yonghao and Fan, Siu Hin and Dou, Qi},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention (MICCAI)},
+  year      = {2022},
+  note      = {arXiv:2206.15255}
+}
+
+@inproceedings{ruan2023lerplane,
+  title     = {{L}er{P}lane: Neural Representations for Fast 4{D} Reconstruction of Deformable Tissues},
+  author    = {Yang, Chen and Wang, Kailing and Wang, Yuehao and Yang, Xiaokang and Shen, Wei},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention (MICCAI)},
+  year      = {2023},
+  note      = {arXiv:2305.19906}
+}
+
+@article{liu2024endogaussian,
+  title   = {{E}ndo{G}aussian: Real-time {G}aussian Splatting for Dynamic Endoscopic Scene Reconstruction},
+  author  = {Liu, Yifan and Li, Chenxin and Yang, Chen and Yuan, Yixuan},
+  journal = {arXiv preprint arXiv:2401.12561},
+  year    = {2024}
+}
+
+@inproceedings{yang2024depthanythingv2,
+  title     = {Depth Anything {V2}},
+  author    = {Yang, Lihe and Kang, Bingyi and Huang, Zilong and Zhao, Zhen and Xu, Xiaogang and Feng, Jiashi and Zhao, Hengshuang},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2024},
+  note      = {arXiv:2406.09414}
+}
+
+% ---------- Point-cloud sequence prediction: the comparison baselines ----------
+@article{fan2019pointrnn,
+  title   = {{P}oint{RNN}: Point Recurrent Neural Network for Moving Point Cloud Processing},
+  author  = {Fan, Hehe and Yang, Yi},
+  journal = {arXiv preprint arXiv:1910.08287},
+  year    = {2019}
+}
+
+% Cited as the journal version, not the 2020 preprint: the two have different author
+% lists (the preprint has Tianpei Zou in place of Lijun Zhang and Alois Knoll).
+@article{lu2021monet,
+  title   = {{M}o{N}et: Motion-Based Point Cloud Prediction Network},
+  author  = {Lu, Fan and Chen, Guang and Li, Zhijun and Zhang, Lijun and Liu, Yinlong and Qu, Sanqing and Knoll, Alois},
+  journal = {IEEE Transactions on Intelligent Transportation Systems},
+  volume  = {23},
+  number  = {8},
+  pages   = {13794--13804},
+  year    = {2022},
+  doi     = {10.1109/TITS.2021.3128424}
+}
+
+@article{luo2023pcpnet,
+  title   = {{PCPN}et: An Efficient and Semantic-Enhanced Transformer Network for Point Cloud Prediction},
+  author  = {Luo, Zhen and Ma, Junyi and Zhou, Zijie and Xiong, Guangming},
+  journal = {arXiv preprint arXiv:2304.07773},
+  year    = {2023}
+}
+
+@article{mersch2021selfsupervised,
+  title   = {Self-supervised Point Cloud Prediction Using 3{D} Spatio-temporal Convolutional Networks},
+  author  = {Mersch, Benedikt and Chen, Xieyuanli and Behley, Jens and Stachniss, Cyrill},
+  journal = {Conference on Robot Learning (CoRL)},
+  year    = {2021},
+  note    = {arXiv:2110.04076}
+}
+
+@inproceedings{fan2017pointset,
+  title     = {A Point Set Generation Network for 3{D} Object Reconstruction from a Single Image},
+  author    = {Fan, Haoqiang and Su, Hao and Guibas, Leonidas},
+  booktitle = {IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2017},
+  note      = {arXiv:1612.00603}
+}
+
+% ---------- Diffusion models ----------
+@inproceedings{ho2020ddpm,
+  title     = {Denoising Diffusion Probabilistic Models},
+  author    = {Ho, Jonathan and Jain, Ajay and Abbeel, Pieter},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2020},
+  note      = {arXiv:2006.11239}
+}
+
+@inproceedings{song2021ddim,
+  title     = {Denoising Diffusion Implicit Models},
+  author    = {Song, Jiaming and Meng, Chenlin and Ermon, Stefano},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2021},
+  note      = {arXiv:2010.02502}
+}
+
+@inproceedings{nichol2021improved,
+  title     = {Improved Denoising Diffusion Probabilistic Models},
+  author    = {Nichol, Alexander Quinn and Dhariwal, Prafulla},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2021},
+  note      = {arXiv:2102.09672}
+}
+
+@inproceedings{salimans2022progressive,
+  title     = {Progressive Distillation for Fast Sampling of Diffusion Models},
+  author    = {Salimans, Tim and Ho, Jonathan},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2022},
+  note      = {arXiv:2202.00512}
+}
+
+@inproceedings{hang2023minsnr,
+  title     = {Efficient Diffusion Training via {M}in-{SNR} Weighting Strategy},
+  author    = {Hang, Tiankai and Gu, Shuyang and Li, Chen and Bao, Jianmin and Chen, Dong and Hu, Han and Geng, Xin and Guo, Baining},
+  booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2023},
+  note      = {arXiv:2303.09556}
+}
+
+% ---------- Diffusion for forecasting ----------
+@inproceedings{mao2023leapfrog,
+  title     = {Leapfrog Diffusion Model for Stochastic Trajectory Prediction},
+  author    = {Mao, Weibo and Xu, Chenxin and Zhu, Qi and Chen, Siheng and Wang, Yanfeng},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2023},
+  note      = {arXiv:2303.10895}
+}
+
+@inproceedings{bae2024singulartrajectory,
+  title     = {{S}ingular{T}rajectory: Universal Trajectory Predictor Using Diffusion Model},
+  author    = {Bae, Inhwan and Park, Young-Jae and Jeon, Hae-Gon},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024}
+}
+
+% ---------- Added: base papers and the precise-gap citations ----------
+@inproceedings{yang2024deform3dgs,
+  title     = {{D}eform3{DGS}: Flexible Deformation for Fast Surgical Scene Reconstruction with {G}aussian Splatting},
+  author    = {Yang, Shuojue and Li, Qian and Shen, Daiyun and Gong, Bingchen and Dou, Qi and Jin, Yueming},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention (MICCAI)},
+  year      = {2024},
+  note      = {arXiv:2405.17835}
+}
+
+@inproceedings{luo2021diffusionpc,
+  title     = {Diffusion Probabilistic Models for 3{D} Point Cloud Generation},
+  author    = {Luo, Shitong and Hu, Wei},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {2837--2845},
+  year      = {2021},
+  note      = {arXiv:2103.01458}
+}
+
+@article{xie2025liverdiffusion,
+  title   = {A Conditional Point Cloud Diffusion Model for Deformable Liver Motion Tracking via a Single Arbitrarily-Angled X-ray Projection},
+  author  = {Xie, Jiacheng and Shao, Hua-Chieh and Li, Yunxiang and Yan, Shunyu and Shen, Chenyang and Wang, Jing and Zhang, You},
+  journal = {arXiv preprint arXiv:2503.09978},
+  year    = {2025}
+}
+
+@article{pan2026surgvista,
+  title   = {{S}urg{V}ista: Long-Horizon Surgical World Modeling with Plausible Instrument-Tissue Dynamics},
+  author  = {Pan, Wentao and Li, Wuyang and Liu, Shengyuan and Liu, Xinyu and Liu, Hengyu and Yuan, Yixuan},
+  journal = {arXiv preprint arXiv:2606.19889},
+  year    = {2026}
+}
+
+@article{gao2021futureframe,
+  title   = {Future Frame Prediction for Robot-assisted Surgery},
+  author  = {Gao, Xiaojie and Jin, Yueming and Zhao, Zixu and Dou, Qi and Heng, Pheng-Ann},
+  journal = {Information Processing in Medical Imaging (IPMI)},
+  year    = {2021},
+  note    = {arXiv:2103.10308}
+}
+
+% ---------- Concurrent work (found 2026-10-20; VERIFY before submission) ----------
+% These two appeared after the first draft and both bear directly on the novelty claim.
+@article{surggmf2026,
+  title   = {{S}urg{GMF}: Fully Causal {G}aussian Motion Forecasting for Anticipatory
+             Surgical Scene Rendering},
+  author  = {Sun, Jingqian and Tang, Yichao},
+  journal = {arXiv preprint arXiv:2609.34733},
+  year    = {2026},
+  doi     = {10.48550/arXiv.2609.34733},
+  note    = {Preprint; no venue as of November 2026}
+}
+
+@article{obsref2026,
+  title   = {Observation-Referenced Tissue Deformation Forecasting with Tool-Driven and
+             Residual Dynamics},
+  author  = {Olesch, Tom and Xiao, Nan and Xiao, Xiongye and DeLong, Jonathan C.
+             and Liu, Fei},
+  journal = {arXiv preprint arXiv:2610.14191},
+  year    = {2026},
+  doi     = {10.48550/arXiv.2610.14191},
+  note    = {Preprint; under review as of November 2026}
+}
+
+% ============================================================================
+% Added 30 November 2026: attribution for the pipeline stages that the earlier
+% draft used without citing -- preprocessing, reconstruction, trajectory
+% extraction, dataset construction, the classical and recurrent baselines, and
+% the statistics. Ten of these were already written up with critical analysis in
+% the FYP-1 final report; its records for Endo-4DGS (given there as CVPR'24) and
+% for Deformable 3D Gaussians were wrong on venue and authors, and are corrected
+% here against the CVF and Springer records.
+%
+% VERIFY BEFORE SUBMISSION: the three entries marked (*) are taken from the
+% FYP-1 bibliography and were not re-checked against the publisher's record.
+% ============================================================================
+
+% ---------- Radiance fields and dynamic Gaussian reconstruction ----------
+@inproceedings{mildenhall2020nerf,
+  title     = {{N}e{RF}: Representing Scenes as Neural Radiance Fields for View Synthesis},
+  author    = {Mildenhall, Ben and Srinivasan, Pratul P. and Tancik, Matthew and
+               Barron, Jonathan T. and Ramamoorthi, Ravi and Ng, Ren},
+  booktitle = {European Conference on Computer Vision (ECCV)},
+  pages     = {405--421},
+  year      = {2020},
+  doi       = {10.1007/978-3-030-58452-8_24}
+}
+
+@inproceedings{huang2024endo4dgs,
+  title     = {{E}ndo-4{DGS}: Endoscopic Monocular Scene Reconstruction with 4{D} {G}aussian Splatting},
+  author    = {Huang, Yiming and Cui, Beilei and Bai, Long and Guo, Ziqi and
+               Xu, Mengya and Islam, Mobarakol and Ren, Hongliang},
+  booktitle = {Medical Image Computing and Computer Assisted Intervention (MICCAI)},
+  year      = {2024},
+  doi       = {10.1007/978-3-031-72089-5_19},
+  note      = {arXiv:2401.16416}
+}
+
+@inproceedings{yang2024deformable3dgs,
+  title     = {Deformable 3{D} {G}aussians for High-Fidelity Monocular Dynamic Scene Reconstruction},
+  author    = {Yang, Ziyi and Gao, Xinyu and Zhou, Wen and Jiao, Shaohui and
+               Zhang, Yuqing and Jin, Xiaogang},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {20331--20341},
+  year      = {2024},
+  note      = {arXiv:2309.13101}
+}
+
+@article{liu2025foundation,
+  title   = {Foundation Model-Guided {G}aussian Splatting for 4{D} Reconstruction of Deformable Tissues},
+  author  = {Liu, Yifan and Li, Chenxin and Liu, Hengyu and Yang, Chen and Yuan, Yixuan},
+  journal = {IEEE Transactions on Medical Imaging},
+  volume  = {44}, number = {6}, pages = {2672--2682},
+  year    = {2025},
+  doi     = {10.1109/TMI.2025.3545183}
+}
+
+% (*) from the FYP-1 bibliography; publisher record not re-checked.
+@article{chen2025featureendogaussian,
+  title   = {Feature-{E}ndo{G}aussian: Feature Distilled {G}aussian Splatting in Surgical Deformable Scene Reconstruction},
+  author  = {Chen, Yuelin and Wang, Hao},
+  journal = {arXiv preprint arXiv:2503.06161},
+  year    = {2025}
+}
+
+% (*) from the FYP-1 bibliography; publisher record not re-checked.
+@article{gao2025endordgs,
+  title   = {{E}ndo{RD}-{GS}: Robust Deformable Endoscopic Scene Reconstruction via {G}aussian Splatting},
+  author  = {Gao, Bo and others},
+  journal = {IEEE Transactions on Medical Imaging},
+  year    = {2025},
+  doi     = {10.1109/TMI.2025.3600253}
+}
+
+% ---------- Preprocessing: instruments are not tissue ----------
+@article{kwon2021instrument,
+  title   = {Surgical Instrument Segmentation Using Self-Supervised Instance Contrastive Learning},
+  author  = {Kwon, Yeongtak and Kim, Byeong-Uk and Yoon, Jonghyun and Kim, Bohyoung and Sim, Jae-Young},
+  journal = {IEEE Transactions on Medical Robotics and Bionics},
+  volume  = {3}, number = {3}, pages = {598--608},
+  year    = {2021},
+  doi     = {10.1109/TMRB.2021.3097615}
+}
+
+% ---------- Reconstruction quality metrics ----------
+@article{wang2004ssim,
+  title   = {Image Quality Assessment: From Error Visibility to Structural Similarity},
+  author  = {Wang, Zhou and Bovik, Alan C. and Sheikh, Hamid R. and Simoncelli, Eero P.},
+  journal = {IEEE Transactions on Image Processing},
+  volume  = {13}, number = {4}, pages = {600--612},
+  year    = {2004},
+  doi     = {10.1109/TIP.2003.819861}
+}
+
+@inproceedings{zhang2018lpips,
+  title     = {The Unreasonable Effectiveness of Deep Features as a Perceptual Metric},
+  author    = {Zhang, Richard and Isola, Phillip and Efros, Alexei A. and
+               Shechtman, Eli and Wang, Oliver},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {586--595},
+  year      = {2018},
+  doi       = {10.1109/CVPR.2018.00068}
+}
+
+% ---------- Dataset construction: sampling and smoothing ----------
+@inproceedings{qi2017pointnetpp,
+  title     = {{P}oint{N}et++: Deep Hierarchical Feature Learning on Point Sets in a Metric Space},
+  author    = {Qi, Charles Ruizhongtai and Yi, Li and Su, Hao and Guibas, Leonidas J.},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2017},
+  note      = {arXiv:1706.02413}
+}
+
+@article{savitzky1964smoothing,
+  title   = {Smoothing and Differentiation of Data by Simplified Least Squares Procedures},
+  author  = {Savitzky, Abraham and Golay, Marcel J. E.},
+  journal = {Analytical Chemistry},
+  volume  = {36}, number = {8}, pages = {1627--1639},
+  year    = {1964},
+  doi     = {10.1021/ac60214a047}
+}
+
+% ---------- The classical and recurrent baselines of the comparison ----------
+@article{kalman1960filter,
+  title   = {A New Approach to Linear Filtering and Prediction Problems},
+  author  = {Kalman, Rudolph Emil},
+  journal = {Journal of Basic Engineering},
+  volume  = {82}, number = {1}, pages = {35--45},
+  year    = {1960},
+  doi     = {10.1115/1.3662552}
+}
+
+@article{hochreiter1997lstm,
+  title   = {Long Short-Term Memory},
+  author  = {Hochreiter, Sepp and Schmidhuber, J{\"u}rgen},
+  journal = {Neural Computation},
+  volume  = {9}, number = {8}, pages = {1735--1780},
+  year    = {1997},
+  doi     = {10.1162/neco.1997.9.8.1735}
+}
+
+@inproceedings{cho2014gru,
+  title     = {Learning Phrase Representations Using {RNN} Encoder--Decoder for Statistical Machine Translation},
+  author    = {Cho, Kyunghyun and van Merri{\"e}nboer, Bart and Gulcehre, Caglar and
+               Bahdanau, Dzmitry and Bougares, Fethi and Schwenk, Holger and Bengio, Yoshua},
+  booktitle = {Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  pages     = {1724--1734},
+  year      = {2014},
+  note      = {arXiv:1406.1078}
+}
+
+@inproceedings{vaswani2017attention,
+  title     = {Attention Is All You Need},
+  author    = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and
+               Jones, Llion and Gomez, Aidan N. and Kaiser, Lukasz and Polosukhin, Illia},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2017},
+  note      = {arXiv:1706.03762}
+}
+
+% ---------- Training ----------
+@inproceedings{loshchilov2019adamw,
+  title     = {Decoupled Weight Decay Regularization},
+  author    = {Loshchilov, Ilya and Hutter, Frank},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2019},
+  note      = {arXiv:1711.05101}
+}
+
+% ---------- Diffusion for medical deformation and for video ----------
+@article{dalca2019diffeomorphic,
+  title   = {Unsupervised Learning of Probabilistic Diffeomorphic Registration for Images and Surfaces},
+  author  = {Dalca, Adrian V. and Balakrishnan, Guha and Guttag, John and Sabuncu, Mert R.},
+  journal = {Medical Image Analysis},
+  volume  = {57}, pages = {226--236},
+  year    = {2019},
+  doi     = {10.1016/j.media.2019.07.006}
+}
+
+@article{hoppe2022videodiffusion,
+  title   = {Diffusion Models for Video Prediction and Infilling},
+  author  = {H{\"o}ppe, Tobias and Mehrjou, Arash and Bauer, Stefan and
+             Nielsen, Didrik and Dittadi, Andrea},
+  journal = {Transactions on Machine Learning Research (TMLR)},
+  year    = {2022},
+  note    = {arXiv:2206.07696}
+}
+
+% (*) from the FYP-1 bibliography; publisher record not re-checked.
+@article{han2024geometrictrajectory,
+  title   = {Geometric Trajectory Diffusion Models},
+  author  = {Han, Jiaqi and Han, Minkai and Xu, Zhe},
+  journal = {arXiv preprint arXiv:2410.13027},
+  year    = {2024}
+}
+
+% ---------- Statistics ----------
+@article{wilcoxon1945,
+  title   = {Individual Comparisons by Ranking Methods},
+  author  = {Wilcoxon, Frank},
+  journal = {Biometrics Bulletin},
+  volume  = {1}, number = {6}, pages = {80--83},
+  year    = {1945},
+  doi     = {10.2307/3001968}
+}
+
+@article{holm1979,
+  title   = {A Simple Sequentially Rejective Multiple Test Procedure},
+  author  = {Holm, Sture},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6}, number = {2}, pages = {65--70},
+  year    = {1979}
+}
