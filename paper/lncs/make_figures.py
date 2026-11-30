@@ -24,6 +24,21 @@ AP = argparse.ArgumentParser()
 HERE = os.path.dirname(os.path.abspath(__file__))
 AP.add_argument('--results', default=os.path.join(HERE, '..', '..', 'results'))
 AP.add_argument('--outdir', default=os.path.join(HERE, 'figures'))
+AP.add_argument('--dark', action='store_true',
+                help='draw on the presentation deck\'s ground instead of on paper')
+AP.add_argument('--png', action='store_true',
+                help='also write PNG at --dpi, for slides')
+AP.add_argument('--dpi', type=int, default=320)
+AP.add_argument('--scale', type=float, default=1.0,
+                help='multiply the drawing width; slides are wider than a column')
+AP.add_argument('--flat', type=float, default=1.0,
+                help='divide the drawing height; a slide is a wide, short band where a '
+                     'paper column is not, and a figure that keeps the column aspect '
+                     'has to be shrunk to fit, which is how axis labels become '
+                     'unreadable from the back of a room')
+AP.add_argument('--fontscale', type=float, default=1.0,
+                help='multiply every font size; projected type needs to be larger '
+                     'relative to the drawing than printed type does')
 args = AP.parse_args()
 
 M6 = json.load(open(os.path.join(args.results, 'module6_metrics.json')))
@@ -31,15 +46,16 @@ M7 = json.load(open(os.path.join(args.results, 'module7_comparison.json')))
 
 # LNCS text width is 12.2 cm = 4.80 in. Draw at exactly that so nothing is rescaled.
 CM = 1 / 2.54
-WIDTH = 12.2 * CM
+WIDTH = 12.2 * CM * args.scale
 
+F = args.fontscale
 plt.rcParams.update({
-    'font.size': 7,
-    'axes.titlesize': 7.5,
-    'axes.labelsize': 7,
-    'xtick.labelsize': 6.5,
-    'ytick.labelsize': 6.5,
-    'legend.fontsize': 6.5,
+    'font.size': 7 * F,
+    'axes.titlesize': 7.5 * F,
+    'axes.labelsize': 7 * F,
+    'xtick.labelsize': 6.5 * F,
+    'ytick.labelsize': 6.5 * F,
+    'legend.fontsize': 6.5 * F,
     'axes.linewidth': 0.6,
     'xtick.major.width': 0.6,
     'ytick.major.width': 0.6,
@@ -52,9 +68,48 @@ plt.rcParams.update({
     'pdf.fonttype': 42,
 })
 
-OURS = '#C62828'      # the model, and only the model
-NAIVE = '#546E7A'
-CV = '#1565C0'
+# The deck is near-black with a blood-red accent, and a white plot dropped onto it
+# reads as a hole in the slide. Same numbers, same code, different ground -- so the
+# figures on the slides cannot disagree with the figures in the paper.
+if args.dark:
+    GROUND, FG, MUTED = '#0A0A0C', '#E8E8EC', '#9A9AA6'
+    plt.rcParams.update({
+        'figure.facecolor': GROUND, 'axes.facecolor': GROUND,
+        'savefig.facecolor': GROUND, 'savefig.edgecolor': GROUND,
+        'text.color': FG, 'axes.labelcolor': FG, 'axes.titlecolor': FG,
+        'xtick.color': MUTED, 'ytick.color': MUTED,
+        'axes.edgecolor': '#3A3A42', 'grid.color': '#55555F',
+    })
+
+if args.dark:
+    OURS = '#E53935'      # the model, and only the model -- the deck's blood red
+    NAIVE = '#8A8A95'
+    CV = '#C98276'        # the deck's flesh tone
+else:
+    OURS = '#C62828'      # the model, and only the model
+    NAIVE = '#546E7A'
+    CV = '#1565C0'
+
+# Rules, reference lines and their annotations. Black on paper; on the deck's ground a
+# black dashed line is invisible, which is how a baseline marker silently disappears
+# from a slide.
+RULE = '#C9C9D2' if args.dark else 'black'
+# The uncertainty panel's own colour. Purple is fine on paper; on the deck's
+# black-and-blood palette it is the one off-note, so it becomes the deck's gold.
+UNC = '#D9A441' if args.dark else '#6A1B9A'
+
+
+def save(fig, name):
+    """PDF for the manuscript; PNG as well when a deck is being built."""
+    os.makedirs(args.outdir, exist_ok=True)
+    if not args.png:
+        out = os.path.join(args.outdir, name + '.pdf')
+        fig.savefig(out)
+        print('wrote', out)
+    else:
+        out = os.path.join(args.outdir, name + '.png')
+        fig.savefig(out, dpi=args.dpi)
+        print('wrote', out)
 
 
 def finish(ax, title, xlabel, ylabel):
@@ -69,7 +124,7 @@ def finish(ax, title, xlabel, ylabel):
 # ───────────────────────────────────────────────────────────────────────────
 # Figure: rollout, per-recording gain, uncertainty growth
 # ───────────────────────────────────────────────────────────────────────────
-fig, axes = plt.subplots(1, 3, figsize=(WIDTH, WIDTH / 3.05))
+fig, axes = plt.subplots(1, 3, figsize=(WIDTH, WIDTH / (3.05 * args.flat)))
 
 # (a) autoregressive rollout, with the crossover marked -- the paper's central caveat
 ro = M6['rollout']
@@ -81,11 +136,11 @@ ax.plot(x, [ro[k]['naive'] for k in steps], 's--', color=NAIVE, label='zero moti
 ax.plot(x, [ro[k]['cv'] for k in steps], '^--', color=CV, label='const. velocity')
 cross = next((int(k) for k in steps if ro[k]['naive'] <= ro[k]['model']), None)
 if cross:
-    ax.axvline(cross, color='black', linewidth=0.6, linestyle=':')
+    ax.axvline(cross, color=RULE, linewidth=0.6, linestyle=':')
     ax.annotate(f'zero motion\nahead from {cross}', xy=(cross, ro[str(cross)]['naive']),
                 xytext=(cross + 0.4, ro[steps[-1]]['naive'] * 0.42),
-                fontsize=6, color='black',
-                arrowprops=dict(arrowstyle='-', linewidth=0.5, color='black'))
+                fontsize=6 * F, color=RULE,
+                arrowprops=dict(arrowstyle='-', linewidth=0.5, color=RULE))
 trained = [int(k) for k in M6['pred_steps']]
 ax.axvspan(min(trained) - 0.4, max(trained) + 0.4, color='#2E7D32', alpha=0.07,
            label='trained horizons')
@@ -103,27 +158,25 @@ for v, per_k in M6['per_video'].items():
 order = sorted(range(len(gains)), key=lambda i: gains[i])
 ax.barh([labels[i] for i in order], [gains[i] for i in order],
         color=OURS, height=0.72)
-ax.axvline(0, color='black', linewidth=0.6)
+ax.axvline(0, color=RULE, linewidth=0.6)
 finish(ax, '(b) Gain over zero motion', '% better than zero motion', '')
 ax.tick_params(axis='y', length=0)
 
 # (c) predictive uncertainty against horizon -- the quantity Section 5.6 calibrates
 ax = axes[2]
 unc = M6['visual']['forecast']['mean_uncertainty_by_step']
-ax.plot(range(1, len(unc) + 1), unc, 'o-', color='#6A1B9A')
+ax.plot(range(1, len(unc) + 1), unc, 'o-', color=UNC)
 ax.annotate(f"$r={M6['hypotheses']['spread_error_correlation']:.2f}$ with\nrealised error",
-            xy=(0.04, 0.86), xycoords='axes fraction', fontsize=6.5)
+            xy=(0.04, 0.86), xycoords='axes fraction', fontsize=6.5 * F)
 finish(ax, '(c) Predicted uncertainty', 'steps ahead', 'mean per-point spread')
 
 fig.tight_layout(pad=0.3, w_pad=1.1)
-out = os.path.join(args.outdir, 'analysis.pdf')
-fig.savefig(out)
-print('wrote', out)
+save(fig, 'analysis')
 
 # ───────────────────────────────────────────────────────────────────────────
 # Figure: accuracy against horizon and against model size, over all 11 methods
 # ───────────────────────────────────────────────────────────────────────────
-fig, axes = plt.subplots(1, 2, figsize=(WIDTH, WIDTH / 2.55))
+fig, axes = plt.subplots(1, 2, figsize=(WIDTH, WIDTH / (2.55 * args.flat)))
 res = M7['results']
 ours_key = next(m for m in res if res[m].get('family') == 'ours')
 horizons = sorted(res[ours_key]['per_horizon'], key=int)
@@ -162,21 +215,19 @@ for m, r in res.items():
                'Ours (diffusion)': (-6, 7)}
     dx, dy = offsets.get(short, (3, 3))
     ax.annotate(short, (r['parameters'], r['overall']['mpe']),
-                textcoords='offset points', xytext=(dx, dy), fontsize=5.8,
+                textcoords='offset points', xytext=(dx, dy), fontsize=5.8 * F,
                 ha='right' if dx < 0 else 'left',
                 color=OURS if is_ours else '#455A64')
-ax.axhline(res['Zero motion (naive)']['overall']['mpe'], color='black',
+ax.axhline(res['Zero motion (naive)']['overall']['mpe'], color=RULE,
            linewidth=0.6, linestyle='--')
 ax.annotate('zero motion baseline', xy=(0.02, 0.885), xycoords='axes fraction',
-            fontsize=6)
+            fontsize=6 * F)
 ax.set_xscale('log')
 ax.set_xlim(1e5, 5e7)
 finish(ax, '(b) Accuracy against model size', 'parameters', 'Mean Point Error')
 
 fig.tight_layout(pad=0.3, w_pad=1.4)
-out = os.path.join(args.outdir, 'comparison.pdf')
-fig.savefig(out)
-print('wrote', out)
+save(fig, 'comparison')
 
 
 # ───────────────────────────────────────────────────────────────────────────
@@ -188,7 +239,7 @@ print('wrote', out)
 import math
 
 TL = M6['timeline']
-fig, axes = plt.subplots(1, 2, figsize=(WIDTH, WIDTH / 2.7))
+fig, axes = plt.subplots(1, 2, figsize=(WIDTH, WIDTH / (2.7 * args.flat)))
 
 ax = axes[0]
 xs_all, ys_all = [], []
@@ -209,11 +260,11 @@ sxx = sum((a - mx) ** 2 for a in xs_all)
 slope = sxy / sxx
 ax.plot([min(xs_all), max(xs_all)],
         [my + slope * (min(xs_all) - mx), my + slope * (max(xs_all) - mx)],
-        color='black', linewidth=1.1)
-ax.axhline(0, color='black', linewidth=0.5, linestyle='--')
+        color=RULE, linewidth=1.1)
+ax.axhline(0, color=RULE, linewidth=0.5, linestyle='--')
 f = TL['findings']['drift']
 ax.annotate(rf"$\rho={f['pooled_rho']:.2f}$, $p={f['pooled_p']:.0e}$",
-            xy=(0.03, 0.05), xycoords='axes fraction', fontsize=6.5)
+            xy=(0.03, 0.05), xycoords='axes fraction', fontsize=6.5 * F)
 finish(ax, '(a) Error drifts away from training', 'frames past the train/held-out split',
        r'$\log$(ours / zero motion)')
 
@@ -227,13 +278,11 @@ ax.barh([i + 0.2 for i in y], top, height=0.38, color=OURS, label="excess error 
 ax.barh([i - 0.2 for i in y], loss, height=0.38, color='#B0BEC5', label="origins losing to zero motion")
 ax.set_yticks(list(y))
 ax.set_yticklabels(labels)
-ax.axvline(50, color='black', linewidth=0.5, linestyle=':')
+ax.axvline(50, color=RULE, linewidth=0.5, linestyle=':')
 finish(ax, '(b) Bad everywhere, or bad in bursts?', '%', '')
 ax.tick_params(axis='y', length=0)
 ax.legend(frameon=False, loc='lower left', handlelength=1.2, borderpad=0.1,
-          fontsize=5.8)
+          fontsize=5.8 * F)
 
 fig.tight_layout(pad=0.3, w_pad=1.2)
-out = os.path.join(args.outdir, 'timeline.pdf')
-fig.savefig(out)
-print('wrote', out)
+save(fig, 'timeline')
