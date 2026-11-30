@@ -98,3 +98,7 @@ paper/lncs/*.out
 # needs -- llncs.cls and splncs04.bst -- are extracted into paper/lncs/ and are
 # tracked there, so the archive itself is a local download, not a source.
 Springer_Nature_Lecture_Notes_in_Computer_Science.zip
+
+# Flat-ODF intermediates from the deck builders. build_*_deck.py regenerates them
+# and LibreOffice converts them; the .pptx and .pdf are the deliverables.
+presentation/*.fodp
