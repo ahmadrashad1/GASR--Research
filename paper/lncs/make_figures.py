@@ -26,6 +26,11 @@ AP.add_argument('--results', default=os.path.join(HERE, '..', '..', 'results'))
 AP.add_argument('--outdir', default=os.path.join(HERE, 'figures'))
 AP.add_argument('--dark', action='store_true',
                 help='draw on the presentation deck\'s ground instead of on paper')
+AP.add_argument('--palette', choices=('paper', 'deck'), default='paper',
+                help="'paper' is the journal's red/blue/purple; 'deck' is the "
+                     "presentation's red, tissue and gold. The deck palette is a "
+                     "property of the deck, not of the ground -- a blue line on a "
+                     "red-and-white slide is as off-key as it is on a black one")
 AP.add_argument('--png', action='store_true',
                 help='also write PNG at --dpi, for slides')
 AP.add_argument('--dpi', type=int, default=320)
@@ -81,10 +86,14 @@ if args.dark:
         'axes.edgecolor': '#3A3A42', 'grid.color': '#55555F',
     })
 
-if args.dark:
-    OURS = '#E53935'      # the model, and only the model -- the deck's blood red
-    NAIVE = '#8A8A95'
-    CV = '#C98276'        # the deck's flesh tone
+if args.palette == 'deck':
+    # The deck's own three accents, taken from the footage: blood red for the model
+    # and only the model, tissue for the method it is measured against, and a muted
+    # grey for the nine that are context. Darker on white, lighter on black.
+    if args.dark:
+        OURS, NAIVE, CV = '#E53935', '#8A8A95', '#C98276'
+    else:
+        OURS, NAIVE, CV = '#C1121F', '#6F5B58', '#A85A4A'
 else:
     OURS = '#C62828'      # the model, and only the model
     NAIVE = '#546E7A'
@@ -96,7 +105,10 @@ else:
 RULE = '#C9C9D2' if args.dark else 'black'
 # The uncertainty panel's own colour. Purple is fine on paper; on the deck's
 # black-and-blood palette it is the one off-note, so it becomes the deck's gold.
-UNC = '#D9A441' if args.dark else '#6A1B9A'
+if args.palette == 'deck':
+    UNC = '#D9A441' if args.dark else '#8A6212'
+else:
+    UNC = '#6A1B9A'
 
 
 def save(fig, name):

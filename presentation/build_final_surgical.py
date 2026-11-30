@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-FYP-2 final-evaluation deck — the same "operating theatre" design as the
-mid-evaluation deck of 26 November.
+FYP-2 final-evaluation deck — the red-and-white "operating theatre" design, the
+same one as the mid-evaluation deck of 26 November.
 
 The theme (CSS, the light recolour, the deck JS) is imported from
 surgical_theme.py, which was lifted verbatim out of build_surgical.py. Neither deck
 owns the design, so the two cannot drift apart; build_surgical.py still produces a
 byte-identical mid-evaluation deck, which is checked before either is committed.
 
-    python3 build_final_surgical.py            # black ground
-    python3 build_final_surgical.py --light    # white ground, same deck
+    python3 build_final_surgical.py           # red on white -- the deck we present
+    python3 build_final_surgical.py --dark    # the same deck on black
 
 Sixteen slides on the timing the evaluation guidelines set: objectives, panel
 feedback, work since the mid-evaluation, then results and the demonstration.
@@ -25,12 +25,17 @@ sys.path.insert(0, str(HERE))
 from surgical_theme import CSS, JS, _lighten, VIEWPORT_BASE, FONTS  # noqa: E402
 
 IMG = HERE / 'images' / 'crop'
-LIGHT = '--light' in sys.argv
+# The deck we present is the red-and-white one, so that is what a bare run builds.
+# The black ground is the same deck and stays available behind --dark; the
+# mid-evaluation script keeps its own --light default, which is the opposite way
+# round, because its committed deck is the black one.
+DARK = '--dark' in sys.argv
+LIGHT = not DARK
 # The plots are generated on both grounds by paper/lncs/make_figures.py, from the same
 # JSON the manuscript reads. A dark plot dropped on the white deck is a hole in the
 # slide, and the reverse is worse.
 FIG = HERE / 'images' / 'final' / ('light' if LIGHT else 'dark')
-OUT = HERE / ('FYP2_Final_Eval_Deck_Light.html' if LIGHT
+OUT = HERE / ('FYP2_Final_Eval_Deck_Dark.html' if DARK
               else 'FYP2_Final_Eval_Deck.html')
 RIGHT = 'Final Evaluation · FYP-2'
 
