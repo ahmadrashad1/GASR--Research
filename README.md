@@ -16,6 +16,7 @@ uncertainty. Trained without clinical, action or instrument annotation.
 | | |
 |---|---|
 | **[RUNBOOK.md](RUNBOOK.md)** | The ordered execution sequence, pass/fail thresholds, submission checklist |
+| **[docs/TESTING.md](docs/TESTING.md)** | Test plan, 215 test cases, and the results of the last run |
 | **[paper/main.pdf](paper/research_paper.pdf)** | The manuscript |
 | **[demo/](demo/)** | Browser viewer for the predictions — runs with no build step |
 | **[ROADMAP.md](ROADMAP.md)** | How far this is from live operation, and the route there |
