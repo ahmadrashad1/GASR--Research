@@ -1,0 +1,32 @@
+{
+  "workspace_video2": {
+    "video": "Video02.mp4",
+    "psnr": 29.254536932729977,
+    "ssim": 0.8934730887413025,
+    "time_min": 15.3
+  },
+  "workspace_video3": {
+    "video": "Video03.mp4",
+    "psnr": 28.349167385526812,
+    "ssim": 0.868169903755188,
+    "time_min": 15.6
+  },
+  "workspace_video4": {
+    "video": "video04.mp4",
+    "psnr": 25.24827220491962,
+    "ssim": 0.8608226776123047,
+    "time_min": 18.8
+  },
+  "workspace_video5": {
+    "video": "Video05.mp4",
+    "psnr": 25.03140228594464,
+    "ssim": 0.8374877572059631,
+    "time_min": 15.6
+  },
+  "workspace_video6": {
+    "video": "Video06.mp4",
+    "psnr": 22.700815496398537,
+    "ssim": 0.7546151280403137,
+    "time_min": 16.2
+  }
+}

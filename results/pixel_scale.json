@@ -1,0 +1,90 @@
+{
+ "_README": "Scene units to pixels for the manuscript, from the exported rollout of workspace_v2 and Module 1 camera intrinsics. px_per_unit is fx divided by the mean depth of the tracked points; px_per_unit_empirical is the same quantity measured by projecting prediction and ground truth separately and comparing. They agree to a few per cent, which is what makes the single scalar usable. Produced by paper/lncs/make_pixels.py.",
+ "workspace": "workspace_v2",
+ "camera": {
+  "H": 360,
+  "W": 640,
+  "fx": 417.0321193091858,
+  "fy": 417.0321193091858,
+  "cx": 320.0,
+  "cy": 180.0,
+  "fov_deg": 75.0,
+  "n_frames": 219
+ },
+ "mean_depth": 2.3745064735412598,
+ "px_per_unit": 175.62896709531307,
+ "px_per_unit_empirical": 180.62722470612033,
+ "px_per_unit_empirical_sd": 4.5097984228443515,
+ "rollout": [
+  {
+   "step": 1,
+   "mpe": 0.00011338012700434774,
+   "mpe_px": 0.019871264696121216,
+   "cumulative_motion_px": 0.0,
+   "uncertainty_px": 0.011447216238201535
+  },
+  {
+   "step": 2,
+   "mpe": 0.00018663113587535918,
+   "mpe_px": 0.03223348781466484,
+   "cumulative_motion_px": 0.24312256276607513,
+   "uncertainty_px": 0.0312200909617339
+  },
+  {
+   "step": 3,
+   "mpe": 0.00039686873788014054,
+   "mpe_px": 0.06983798742294312,
+   "cumulative_motion_px": 0.5166288614273071,
+   "uncertainty_px": 0.05623896007241306
+  },
+  {
+   "step": 4,
+   "mpe": 0.0007235044613480568,
+   "mpe_px": 0.12923964858055115,
+   "cumulative_motion_px": 0.8141681551933289,
+   "uncertainty_px": 0.08573105534226266
+  },
+  {
+   "step": 5,
+   "mpe": 0.0013012296985834837,
+   "mpe_px": 0.23527245223522186,
+   "cumulative_motion_px": 1.1292542219161987,
+   "uncertainty_px": 0.11457141701680129
+  },
+  {
+   "step": 6,
+   "mpe": 0.0019522885559126735,
+   "mpe_px": 0.35570263862609863,
+   "cumulative_motion_px": 1.455282211303711,
+   "uncertainty_px": 0.1430497175343828
+  },
+  {
+   "step": 7,
+   "mpe": 0.0026886628475040197,
+   "mpe_px": 0.49781540036201477,
+   "cumulative_motion_px": 1.7857190370559692,
+   "uncertainty_px": 0.19108346082295136
+  },
+  {
+   "step": 8,
+   "mpe": 0.0033970908261835575,
+   "mpe_px": 0.6314086318016052,
+   "cumulative_motion_px": 2.114316463470459,
+   "uncertainty_px": 0.2419120363388206
+  },
+  {
+   "step": 9,
+   "mpe": 0.0040757786482572556,
+   "mpe_px": 0.7552856802940369,
+   "cumulative_motion_px": 2.435204267501831,
+   "uncertainty_px": 0.29472159492396094
+  },
+  {
+   "step": 10,
+   "mpe": 0.004782233387231827,
+   "mpe_px": 0.8816418647766113,
+   "cumulative_motion_px": 2.7429847717285156,
+   "uncertainty_px": 0.3550372124262606
+  }
+ ]
+}

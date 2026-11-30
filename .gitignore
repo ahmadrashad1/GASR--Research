@@ -73,3 +73,28 @@ demo/predicted_future*.mp4
 # Local mirror of the Drive result files, pulled with rclone. Read-only cache: the
 # originals live on Drive and module9_demo/demo_data.json carries patient geometry.
 .drive-cache/
+
+# Two LNCS figures draw the predicted motion field over real endoscopic frames.
+# Same rule as demo/clinical/frames/: a patient's video does not go in the
+# repository. paper/lncs/fetch_figures.sh pulls them from Drive when a submission
+# copy is built, and the manuscript compiles without them.
+paper/lncs/figures/qualitative.png
+paper/lncs/figures/denoising.png
+
+# Build products of the LNCS manuscript. generated_*.tex and tab_*.tex are
+# regenerated from results/ by every build, so they are outputs, not sources.
+paper/lncs/main.pdf
+paper/lncs/GASR_LNCS.pdf
+paper/lncs/generated_macros.tex
+paper/lncs/generated_tables.tex
+paper/lncs/tab_*.tex
+paper/lncs/*.log
+paper/lncs/*.aux
+paper/lncs/*.bbl
+paper/lncs/*.blg
+paper/lncs/*.out
+
+# The Springer LNCS author kit, as downloaded. The two files the build actually
+# needs -- llncs.cls and splncs04.bst -- are extracted into paper/lncs/ and are
+# tracked there, so the archive itself is a local download, not a source.
+Springer_Nature_Lecture_Notes_in_Computer_Science.zip
