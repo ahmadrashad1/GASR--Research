@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/fonts/surgical.css" />
+    <style>
+      /* ================================================================
+         The project's own design system, inherited from the deck and the
+         demonstrator so the film, the slides and the page look like one
+         thing. Nothing here is chosen for the film alone.
+         ================================================================ */
+      :root {
+        --ground: #ffffff;
+        --panel: #f7f3f2;
+        --qpanel: #fbf1f0;
+        --ink: #2a1412;
+        --blood: #d62828;   /* the dot, and one word a shot. Nowhere else. */
+        --flesh: #a85a4a;   /* only what we are measured against */
+        --dim: #6f5b58;
+        --rule: #e3dad8;
+        --sans: 'IBM Plex Sans', system-ui, sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px; height: 1080px; overflow: hidden;
+        background: var(--ground);
+      }
+      #root { position: relative; width: 100%; height: 100%; font-family: var(--sans); }
+
+      /* --- type scale ------------------------------------------------ */
+      .lab {                       /* mono kicker, uppercase */
+        /* 28 px is the video reading floor; the deck's 19 px label does not
+           survive a projector or a phone. Tracking eases off as size goes up. */
+        font-family: var(--mono); font-weight: 500; font-size: 28px;
+        letter-spacing: .13em; text-transform: uppercase; color: var(--flesh);
+      }
+      .q {                         /* the examiner's question */
+        font-family: var(--sans); font-weight: 500; font-style: italic;
+        font-size: 34px; line-height: 1.34; color: var(--blood);
+      }
+      .disp {                      /* the display line */
+        font-weight: 600; font-size: 76px; line-height: 1.1;
+        letter-spacing: -.015em; color: var(--ink);
+      }
+      .disp.sm { font-size: 58px; }
+      .num {                       /* the hero number */
+        font-weight: 600; font-size: 150px; line-height: 1;
+        letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums;
+      }
+      .body {
+        font-weight: 400; font-size: 32px; line-height: 1.45; color: var(--ink);
+      }
+      .body.dim { color: var(--dim); }
+      .fig {                       /* a measured value set in mono */
+        font-family: var(--mono); font-weight: 500; font-size: 29px;
+        letter-spacing: .01em; color: var(--ink);
+      }
+      .red { color: var(--blood); }
+      .tis { color: var(--flesh); }
+      .hr { height: 1px; background: var(--rule); }
+
+      /* --- layout ----------------------------------------------------- */
+      .col { position: absolute; left: 120px; width: 1180px; }
+      .qblock {
+        position: absolute; left: 120px; width: 1180px;
+        background: var(--qpanel); border-left: 3px solid var(--blood);
+        padding: 22px 30px;
+      }
+
+      /* --- the one constant -------------------------------------------
+         The tracked Gaussian anchor. It holds x = 1500, y = 880 from the
+         first frame to the last; every piece of apparatus in every scene
+         is built around that point. It lives in the root, not in a scene,
+         so it is genuinely continuous and never re-enters.
+         ---------------------------------------------------------------- */
+      #dot {
+        position: absolute; left: 1493px; top: 873px; z-index: 41;
+        width: 14px; height: 14px; border-radius: 50%; background: var(--blood);
+      }
+      #dot-ring {
+        position: absolute; left: 1479px; top: 859px; z-index: 40;
+        width: 42px; height: 42px; border-radius: 50%;
+        border: 2px solid var(--blood); opacity: .35;
+      }
+
+      /* --- scene hosts ------------------------------------------------- */
+      .scene { position: absolute; inset: 0; z-index: 10; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="196"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- Ten scenes, one per shot of SPEC.md. -->
+      <div class="scene clip" id="s1" data-composition-id="s1" data-composition-src="compositions/s1-dot.html"        data-start="0"   data-duration="14" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s2" data-composition-id="s2" data-composition-src="compositions/s2-predict.html"    data-start="14"  data-duration="18" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s3" data-composition-id="s3" data-composition-src="compositions/s3-defect.html"     data-start="32"  data-duration="26" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s4" data-composition-id="s4" data-composition-src="compositions/s4-fix.html"        data-start="58"  data-duration="18" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s5" data-composition-id="s5" data-composition-src="compositions/s5-ranking.html"    data-start="76"  data-duration="22" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s6" data-composition-id="s6" data-composition-src="compositions/s6-crossover.html"  data-start="98"  data-duration="20" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s7" data-composition-id="s7" data-composition-src="compositions/s7-spread.html"     data-start="118" data-duration="18" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s8" data-composition-id="s8" data-composition-src="compositions/s8-render.html"     data-start="136" data-duration="24" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s9" data-composition-id="s9" data-composition-src="compositions/s9-concede.html"    data-start="160" data-duration="22" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" id="s10" data-composition-id="s10" data-composition-src="compositions/s10-oneline.html" data-start="182" data-duration="14" data-track-kind="graphics" data-track-index="0"></div>
+
+      <!-- Two rows rather than one wrapper, so each is its own clip in the
+           Studio timeline and can be retimed on its own. -->
+      <div id="dot-ring" class="clip" data-start="1.1" data-duration="194.9" data-track-kind="graphics" data-track-index="1"></div>
+      <div id="dot" class="clip" data-hold data-start="0.6" data-duration="195.4" data-track-kind="graphics" data-track-index="2"></div>
+    </div>
+
+    <script>
+      // The root animates only its own element: the anchor's single pulse as it
+      // is identified, at 1.1 s. After that it never moves again, which is the
+      // whole conceit of the film.
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#dot", { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.5, ease: "power3.out" }, 0.6);
+      tl.fromTo("#dot-ring", { scale: 0.45, opacity: 0 },
+        { scale: 1, opacity: 0.35, duration: 0.7, ease: "power2.out" }, 1.1);
+      tl.to("#dot-ring", { scale: 1.5, opacity: 0, duration: 0.9, ease: "power2.out" }, 1.8);
+      tl.to("#dot-ring", { scale: 1, opacity: 0.35, duration: 0.01 }, 2.75);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

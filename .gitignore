@@ -102,3 +102,17 @@ Springer_Nature_Lecture_Notes_in_Computer_Science.zip
 # Flat-ODF intermediates from the deck builders. build_*_deck.py regenerates them
 # and LibreOffice converts them; the .pptx and .pdf are the deliverables.
 presentation/*.fodp
+
+# The viva-preparation film. Its opening shot is a real endoscopic frame, so the
+# rendered video is a video of a patient, exactly as demo/predicted_future*.mp4
+# is. The project source is tracked and re-renders it: cd presentation/viva-prep
+# && npm run render. Snapshots and render caches are build output.
+presentation/viva-prep/renders/
+presentation/viva-prep/.hyperframes/
+presentation/viva-prep/node_modules/
+
+# The film's opening shot. It is a byte copy of presentation/images/crop/titlebg.jpg,
+# a real endoscopic frame, so it is not committed a second time here. Restore it
+# before rendering: cd presentation/viva-prep && cp ../images/crop/titlebg.jpg
+# assets/endoscope.jpg
+presentation/viva-prep/assets/endoscope.jpg
