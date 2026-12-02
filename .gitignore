@@ -116,3 +116,14 @@ presentation/viva-prep/node_modules/
 # before rendering: cd presentation/viva-prep && cp ../images/crop/titlebg.jpg
 # assets/endoscope.jpg
 presentation/viva-prep/assets/endoscope.jpg
+
+# The finalisation bundle. Every file in it is a copy: of a tracked source, of a
+# build product, or of patient imagery (3-demonstrator/frames/, the film, the
+# demonstrator's geometry payload). Committing it would duplicate 26 MB the
+# repository already holds and would put surgical stills in a public repository
+# through the back door, which is the one thing .gitignore exists here to stop.
+# README.md and assemble.sh ARE tracked: the script rebuilds the whole folder
+# from a clone, and the README is the index a reader is handed.
+fyp-finalised/*
+!fyp-finalised/README.md
+!fyp-finalised/assemble.sh
