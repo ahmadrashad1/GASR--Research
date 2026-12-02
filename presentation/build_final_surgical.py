@@ -269,19 +269,31 @@ slide('score', head('Scope and completeness',
 # ════════════════════════════════════════════════════════════════════
 slide('fb', head('Addressing feedback',
                  'Feedback from the mid-evaluation, and what we did')
-      + note('<em>TEMPLATE</em> — replace the three rows below with the panel’s '
-             'actual comments before presenting, and delete this bar.', live=True)
+      + note('<em>HALF-FILLED</em> — the right column is real and already evidenced. '
+             'Replace each <b>[ … ]</b> on the left with the panel’s own words, '
+             'reorder to match what they actually raised, then delete this bar.',
+             live=True)
       + rows([
-          ('', '[ what the panel said ]', '[ one line on why it was fair ]',
-           '[ what we changed ]', '[ the slide or file that evidences it ]'),
-          ('', '[ what the panel said ]', '[ one line on why it was fair ]',
-           '[ what we changed ]', '[ the slide or file that evidences it ]'),
-          ('', '[ what the panel said ]', '[ one line on why it was fair ]',
-           '[ what we changed ]', '[ the slide or file that evidences it ]'),
+          ('done', '[ the panel’s words on the predictor losing to '
+                   'constant velocity ]', 'Mid-evaluation, 8 October',
+           'Found the cause and retrained: 1st of 11 at MPE 0.00746',
+           'Input was absolute coordinates — displacement was under 1% of it. '
+           'Slide 9; results/module7_comparison.json'),
+          ('done', '[ the panel’s words on the scope being only the '
+                   'diffusion model ]', 'Mid-evaluation, 8 October',
+           'All nine modules now run and are reported',
+           'Modules 7, 8, 9 and 10 ran after the mid-evaluation. '
+           'Slides 6–12; paper §3'),
+          ('done', '[ the panel’s words on evidence / evaluation ]',
+           'Mid-evaluation, 8 October',
+           'Image-space test, and a documented suite of 215 cases',
+           'Prediction survives rendering: +0.65 dB in the tissue mask, 9/10 '
+           'recordings, p = 0.004. Slide 11; docs/TESTING.md'),
       ], 'What the panel said', 'What we did about it'),
-      'FILL THIS IN BEFORE PRESENTING. One to two minutes. Say each comment back in '
-      'their words, say what changed, point at the slide that evidences it. Do not be '
-      'defensive about any of them.')
+      'One to two minutes. Say each comment back in their words, say what changed, '
+      'point at the slide that evidences it. Do not be defensive about any of them. '
+      'If the panel raised something not listed here, add it — an unanswered comment '
+      'costs more than an awkward one.')
 
 # ════════════════════════════════════════════════════════════════════
 # 5 · what we promised at the mid-evaluation

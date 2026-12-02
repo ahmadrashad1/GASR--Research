@@ -9,8 +9,11 @@
 #
 #   STUDY A — image-space evaluation      ~20 min   RUNNABLE. Calls Module 6's own
 #                                                   functions by their real names.
-#   STUDY B — leave-one-recording-out      ~3 h     SCAFFOLD. Protocol and output
-#   STUDY C — public benchmark (EndoNeRF)  ~4 h     schema; needs wiring (see each).
+#   STUDY B — leave-one-recording-out      ~3 h     RUNNABLE. Calls Module 5's own
+#                                                   objective, schedule and sampler;
+#                                                   run it in Module 5's runtime.
+#   STUDY C — public benchmark (EndoNeRF)  ~4 h     SCAFFOLD. Protocol and output
+#                                                   schema; needs wiring (see it).
 #
 # WHY A IS FIRST. The paper's supervision target is the reconstruction's own
 # trajectory, so a reviewer can argue the model has learned to forecast the
@@ -201,76 +204,202 @@ print("  Copy to results/module10_imagespace.json and rebuild the paper; the "
 STUDY_B = r'''
 # ── Module 10, study B: a genuinely unseen recording ──────────────────────────
 #
-# ⚠️  SCAFFOLD, NOT RUNNABLE AS WRITTEN. Unlike study A, this one calls helpers that
-#     do not exist under these names in the notebook (gather_windows, train_diffusion,
-#     evaluate, evaluate_baseline for B; run_module1..4, finetune, evaluate_on for C).
-#     Module 5 and Module 7 do all of this, but inline, in cell bodies rather than in
-#     functions a later cell can call. Running it means either lifting those bodies
-#     into functions first, or pasting this logic into the Module 7 cell where its
-#     locals are already in scope. The structure, the protocol and the output schema
-#     are what this file contributes; the wiring is a half-hour of your time, and I
-#     would rather say so than hand you something that looks ready and is not.
+# RUNNABLE. Paste into the notebook in the SAME runtime as Module 5's cell, once it
+# has finished. Everything this needs is defined there and is called directly rather
+# than reimplemented: ConditionalDenoiser, q_sample, v_target_fn, pred_x0_from_v,
+# ddim_sample, base_pred, to_physical, chamfer_distance, min_snr_weight, and the
+# CONFIG constants. A fold model therefore differs from the deployed one in exactly
+# two ways — its training schedule, and which recordings it was allowed to see.
 #
-# Needs: the Module 5 training function and the Module 7 evaluation harness.
+# WHAT IT ANSWERS. The paper concedes that model selection and reporting share the
+# same held-out windows, which makes every figure mildly optimistic. Each fold here
+# withholds one entire recording from training AND from epoch selection, and scores
+# that recording exactly once, at the end.
 #
-# The paper concedes that model selection and reporting use the same held-out
-# windows, which makes every figure mildly optimistic. This removes that: for each
-# fold, one entire recording is withheld from training AND from checkpoint selection,
-# and is scored only once at the end. Ten folds at ~18 min each on a T4.
+# WHAT TO REPORT. Folds train on a short schedule with no EMA and no plateau
+# scheduler, so their absolute MPE is NOT comparable with Table 1, and the output
+# JSON says so in its own _README. The comparable quantity is the gap printed at the
+# end: the same fold model on SEEN recordings' held-out windows versus on the UNSEEN
+# recording. That gap is the size of the optimism the paper apologises for, and it is
+# the only figure from this study that belongs in the paper as a headline.
 #
-# Cost control: folds train for FOLD_EPOCHS rather than the full schedule, so these
-# numbers are NOT comparable with Table 1 in absolute terms. What is comparable is
-# the gap between the within-split and leave-one-out columns, which is the size of
-# the optimism the paper is apologising for. Report it as that, not as a new headline.
-import json, os, numpy as np
+# COST. 10 folds x FOLD_EPOCHS. Fold 1 prints a measured projection for the whole run
+# before fold 2 starts — read that rather than trusting this comment.
 
-OUT = f'{DRIVE_BASE}/module10/module10_lovo.json'
+import json, os, time, numpy as np, torch
+
+OUT          = f'{DRIVE_BASE}/module10/module10_lovo.json'
+FOLD_EPOCHS  = 40
+FOLD_SEED    = 7
+EVAL_STEPS   = FINAL_STEPS
+EVAL_SAMPLES = FINAL_SAMPLES
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
-FOLD_EPOCHS = 40
-SEED        = 7
 
-folds = []
-for held in range(len(VIDEOS)):
-    name = VIDEOS[held]['workspace']
-    tr_idx = [i for i in range(len(VIDEOS)) if i != held]
+# Per-window provenance. Module 4 already writes these next to the arrays, which is
+# what makes a recording-level split possible without rebuilding the dataset. (An
+# earlier draft of this file claimed the wiring did not exist; it does.)
+tr_vid = np.load(f'{COMBINED_DIR}/train_video_id.npy')
+va_vid = np.load(f'{COMBINED_DIR}/val_video_id.npy')
+meta4  = json.load(open(f'{COMBINED_DIR}/module4_metadata.json'))
+ORDER  = list(meta4['video_order'])
+assert len(tr_vid) == len(train_inp) and len(va_vid) == len(val_inp), (
+    'video-id arrays do not line up with the window arrays — rebuild Module 4')
 
-    Xtr, Ytr, Ktr = gather_windows(tr_idx, split='all')   # the whole of 9 recordings
-    Xte, Yte, Kte = gather_windows([held], split='all')   # all of the 10th
 
-    model = train_diffusion(Xtr, Ytr, Ktr, epochs=FOLD_EPOCHS, seed=SEED,
-                            select_on=(Xtr, Ytr, Ktr))     # selection stays inside train
-    ours = evaluate(model, Xte, Yte, Kte)
-    base = {b: evaluate_baseline(b, Xte, Yte, Kte)
-            for b in ('zero', 'const_velocity', 'mlp')}
+def mpe(pred, gt):
+    """Mean point error. These are corresponding points, so error is defined per
+    point; Chamfer's nearest-neighbour matching would hide an identity swap."""
+    return (pred - gt).norm(dim=-1).mean()
 
-    folds.append({'held_out': name, 'n_windows': int(len(Xte)),
-                  'ours': ours, 'baselines': base})
-    print(f"  fold {held + 1}/{len(VIDEOS)}  held out {name:18s} "
-          f"MPE ours {ours['mpe']:.6f}  zero {base['zero']['mpe']:.6f}  "
-          f"mlp {base['mlp']['mpe']:.6f}")
 
-def pooled(key):
-    num = sum(f[key if key == 'ours' else 'baselines'][
-                  'mpe' if key == 'ours' else key]['mpe'] * f['n_windows']
-              if key != 'ours' else f['ours']['mpe'] * f['n_windows'] for f in folds)
-    return num / sum(f['n_windows'] for f in folds)
+@torch.no_grad()
+def score(m, idx, inp_t, tgt_t, dnorm_t, ps_t):
+    """MPE and CD for the model and the two closed-form baselines, over idx."""
+    m.eval()
+    rows = max(1, EVAL_ROWS // max(1, EVAL_SAMPLES))
+    acc = {k: 0.0 for k in ('mpe', 'cd', 'mpe_zero', 'cd_zero', 'mpe_cv', 'cd_cv')}
+    per_h, n = {}, 0
+    for bi in range(0, len(idx), rows):
+        sl = idx[bi:bi + rows]
+        if len(sl) == 0:
+            continue
+        ctx, tgt = inp_t[sl], tgt_t[sl]
+        dnorm, hstep = dnorm_t[sl], ps_t[sl]
+        x0 = ddim_sample(m, ctx, hstep, steps=EVAL_STEPS, eta=0.0,
+                         n_samples=EVAL_SAMPLES)
+        pred = base_pred(ctx, hstep) + to_physical(x0, dnorm)
+        zero = ctx[:, -1]
+        cv   = const_velocity_pred(ctx, hstep)
+        vals = {'mpe': mpe(pred, tgt), 'cd': chamfer_distance(pred, tgt),
+                'mpe_zero': mpe(zero, tgt), 'cd_zero': chamfer_distance(zero, tgt),
+                'mpe_cv': mpe(cv, tgt), 'cd_cv': chamfer_distance(cv, tgt)}
+        for k, v in vals.items():
+            acc[k] += v.item() * len(sl)
+        for kk in torch.unique(hstep).tolist():
+            mk = (hstep == kk)
+            nk = int(mk.sum())
+            d = per_h.setdefault(int(kk), {'mpe': 0.0, 'mpe_zero': 0.0,
+                                           'mpe_cv': 0.0, 'n': 0})
+            d['mpe']      += mpe(pred[mk], tgt[mk]).item() * nk
+            d['mpe_zero'] += mpe(zero[mk], tgt[mk]).item() * nk
+            d['mpe_cv']   += mpe(cv[mk],   tgt[mk]).item() * nk
+            d['n']        += nk
+        n += len(sl)
+    out = {k: v / max(n, 1) for k, v in acc.items()}
+    out['n'] = n
+    out['per_horizon'] = {k: {kk: (vv / d['n'] if kk != 'n' else vv)
+                              for kk, vv in d.items()}
+                          for k, d in sorted(per_h.items())}
+    return out
+
+
+def train_fold(tr_idx, sel_idx, epochs, seed):
+    """Module 5's objective and optimiser on an arbitrary subset of the training
+    windows. Epoch selection uses sel_idx, which never contains the held-out
+    recording, so nothing about the held-out recording reaches the weights."""
+    torch.manual_seed(seed); np.random.seed(seed)
+    m = ConditionalDenoiser().to(DEVICE)
+    opt = torch.optim.AdamW(m.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+    sc = torch.amp.GradScaler(DEVICE, enabled=USE_AMP)
+    rng = np.random.default_rng(seed)
+    best = (float('inf'), None)
+    M = len(tr_idx)
+    # A cheap selection probe: full DDIM scoring every epoch would cost more than
+    # the training it is guarding. Same subset every epoch, so epochs are comparable.
+    probe = sel_idx if len(sel_idx) <= 256 else rng.choice(sel_idx, 256, replace=False)
+    for ep in range(epochs):
+        m.train()
+        perm = rng.permutation(M)
+        for bi in range(0, M - BATCH_SIZE + 1, BATCH_SIZE):
+            bidx = tr_idx[perm[bi:bi + BATCH_SIZE]]
+            opt.zero_grad(set_to_none=True)
+            for mb in range(ACCUM_STEPS):
+                sl = bidx[mb * MICRO_BATCH:(mb + 1) * MICRO_BATCH]
+                if len(sl) == 0:
+                    continue
+                ctx = train_inp_t[sl] + torch.randn_like(train_inp_t[sl]) * NOISE_AUG
+                x0, hstep = train_x0_t[sl], train_ps_t[sl]
+                t = torch.randint(0, T_DIFF, (ctx.shape[0],), device=DEVICE)
+                noise = torch.randn_like(x0)
+                x_t = q_sample(x0, t, noise)
+                v_tgt = v_target_fn(x0, noise, t)
+                with torch.autocast(device_type=DEVICE, dtype=torch.float16,
+                                    enabled=USE_AMP):
+                    v_pred = m(ctx, x_t, t, hstep)
+                    w = min_snr_weight[t][:, None, None]
+                    loss = (w * (v_pred - v_tgt) ** 2).mean() + \
+                           AUX_X0_WEIGHT * F.mse_loss(pred_x0_from_v(x_t, v_pred, t), x0)
+                sc.scale(loss / ACCUM_STEPS).backward()
+            sc.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(m.parameters(), GRAD_CLIP)
+            sc.step(opt); sc.update()
+        s = score(m, probe, val_inp_t, val_tgt_t, val_dnorm_t, val_ps_t)['mpe']
+        if s < best[0]:
+            best = (s, {k: v.detach().clone() for k, v in m.state_dict().items()})
+    if best[1] is not None:
+        m.load_state_dict(best[1])
+    return m, best[0]
+
+
+folds, t_run = [], time.time()
+for held in range(len(ORDER)):
+    t0 = time.time()
+    name = ORDER[held]
+    tr_idx  = np.where(tr_vid != held)[0]        # 9 recordings, training windows
+    sel_idx = np.where(va_vid != held)[0]        # 9 recordings, held-out windows
+    unseen  = np.where(va_vid == held)[0]        # the 10th, never seen in any form
+    m, sel_mpe = train_fold(tr_idx, sel_idx, FOLD_EPOCHS, FOLD_SEED + held)
+    seen_sc   = score(m, sel_idx, val_inp_t, val_tgt_t, val_dnorm_t, val_ps_t)
+    unseen_sc = score(m, unseen,  val_inp_t, val_tgt_t, val_dnorm_t, val_ps_t)
+    folds.append({'held_out': name, 'video_id': held,
+                  'n_train_windows': int(len(tr_idx)),
+                  'selection_mpe': float(sel_mpe),
+                  'seen': seen_sc, 'unseen': unseen_sc,
+                  'gap_frac': (unseen_sc['mpe'] - seen_sc['mpe']) / seen_sc['mpe']})
+    del m; torch.cuda.empty_cache()
+    dt = time.time() - t0
+    print(f"  fold {held + 1}/{len(ORDER)}  held out {name:18s} "
+          f"seen {seen_sc['mpe']:.6f}  unseen {unseen_sc['mpe']:.6f}  "
+          f"gap {100 * folds[-1]['gap_frac']:+.1f}%  cv {unseen_sc['mpe_cv']:.6f}  "
+          f"zero {unseen_sc['mpe_zero']:.6f}  [{dt / 60:.1f} min]")
+    if held == 0:
+        print(f"  -> projected total for {len(ORDER)} folds: "
+              f"{dt * len(ORDER) / 3600:.1f} h")
+
+
+def pooled(where, key):
+    w = sum(f[where]['n'] for f in folds)
+    return sum(f[where][key] * f[where]['n'] for f in folds) / max(w, 1)
+
 
 out = {'_README': ('Leave-one-recording-out. Each fold withholds one entire recording '
-                   'from training and from checkpoint selection. Trained for '
-                   f'{FOLD_EPOCHS} epochs per fold, so absolute values are not '
-                   'comparable with the main table; the quantity of interest is how '
-                   'much worse the model is on a recording it has never seen than on '
-                   'held-out windows of recordings it has.'),
-       'fold_epochs': FOLD_EPOCHS, 'seed': SEED, 'folds': folds,
-       'pooled': {'ours': pooled('ours'),
-                  'zero': pooled('zero'),
-                  'const_velocity': pooled('const_velocity'),
-                  'mlp': pooled('mlp')}}
+                   'from training AND from epoch selection, and scores it once. Trained '
+                   f'{FOLD_EPOCHS} epochs per fold with no EMA and no plateau scheduler, '
+                   'so ABSOLUTE values are not comparable with Table 1. The quantity of '
+                   'interest is pooled.gap_frac: how much worse the same model is on a '
+                   'recording it has never seen than on held-out windows of recordings '
+                   'it has. That is the size of the optimism in the main table.'),
+       'fold_epochs': FOLD_EPOCHS, 'seed': FOLD_SEED,
+       'eval': {'ddim_steps': EVAL_STEPS, 'n_samples': EVAL_SAMPLES},
+       'target_mode': TARGET_MODE, 'video_order': ORDER, 'folds': folds,
+       'pooled': {'seen_mpe': pooled('seen', 'mpe'),
+                  'unseen_mpe': pooled('unseen', 'mpe'),
+                  'unseen_mpe_cv': pooled('unseen', 'mpe_cv'),
+                  'unseen_mpe_zero': pooled('unseen', 'mpe_zero'),
+                  'gap_frac': (pooled('unseen', 'mpe') - pooled('seen', 'mpe'))
+                              / pooled('seen', 'mpe'),
+                  'wins_vs_zero': sum(f['unseen']['mpe'] < f['unseen']['mpe_zero']
+                                      for f in folds),
+                  'wins_vs_cv': sum(f['unseen']['mpe'] < f['unseen']['mpe_cv']
+                                    for f in folds),
+                  'n_folds': len(folds)}}
 json.dump(out, open(OUT, 'w'), indent=1)
 p = out['pooled']
-print(f"\n  pooled over folds: ours {p['ours']:.6f}  zero {p['zero']:.6f}  "
-      f"({100 * (p['zero'] - p['ours']) / p['zero']:+.1f}% vs zero motion)")
-print(f"  -> {OUT}")
+print(f"\n  pooled  seen {p['seen_mpe']:.6f}   unseen {p['unseen_mpe']:.6f}   "
+      f"optimism {100 * p['gap_frac']:+.1f}%")
+print(f"  on unseen recordings: beats zero-motion in {p['wins_vs_zero']}/{p['n_folds']}, "
+      f"constant velocity in {p['wins_vs_cv']}/{p['n_folds']}")
+print(f"  total {(time.time() - t_run) / 3600:.1f} h  ->  {OUT}")
 '''
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -279,15 +408,16 @@ print(f"  -> {OUT}")
 STUDY_C = r'''
 # ── Module 10, study C: EndoNeRF, so one number is comparable with the field ──
 #
-# ⚠️  SCAFFOLD, NOT RUNNABLE AS WRITTEN. Unlike study A, this one calls helpers that
-#     do not exist under these names in the notebook (gather_windows, train_diffusion,
-#     evaluate, evaluate_baseline for B; run_module1..4, finetune, evaluate_on for C).
-#     Module 5 and Module 7 do all of this, but inline, in cell bodies rather than in
-#     functions a later cell can call. Running it means either lifting those bodies
-#     into functions first, or pasting this logic into the Module 7 cell where its
-#     locals are already in scope. The structure, the protocol and the output schema
-#     are what this file contributes; the wiring is a half-hour of your time, and I
-#     would rather say so than hand you something that looks ready and is not.
+# ⚠️  SCAFFOLD, NOT RUNNABLE AS WRITTEN. Studies A and B call the notebook's own
+#     functions by their real names; this one does not, and cannot, because the
+#     helpers it needs (run_module1..4, finetune, evaluate_on) do not exist under
+#     any name. Modules 1-4 are cell bodies, not functions, and they assume our
+#     capture layout rather than EndoNeRF's. Wiring this means either lifting those
+#     bodies into functions or writing an EndoNeRF loader that produces the same
+#     arrays Module 4 writes — a day, not half an hour, and most of it is the
+#     loader. The structure, the protocol and the output schema are what this file
+#     contributes; I would rather say so than hand over something that looks ready
+#     and is not.
 #
 # Needs: Modules 1-4 as callable functions, plus the Module 7 harness.
 #
@@ -366,9 +496,9 @@ print('Copy to results/module10_endonerf.json and rebuild the paper.')
 
 STUDIES = {'A': STUDY_A, 'B': STUDY_B, 'C': STUDY_C}
 
-_MENU = """  A  image-space evaluation      ~20 min  (run this one first)
-  B  leave-one-recording-out     ~3 h
-  C  public benchmark, EndoNeRF  ~4 h"""
+_MENU = """  A  image-space evaluation      ~20 min  runnable  (done — module10_imagespace.json)
+  B  leave-one-recording-out     ~3 h     runnable  (needs Module 5's runtime)
+  C  public benchmark, EndoNeRF  ~4 h     scaffold  (needs an EndoNeRF loader)"""
 
 
 def _in_notebook():

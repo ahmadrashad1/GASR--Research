@@ -4,9 +4,12 @@
 FAST NUCES Islamabad · Ahmad Rashad (22i-1175), Shehroz Kashif (22i-0771),
 Humair Khan (22i-2623) · Supervisor: Dr Akhtar Jamil
 
-Last executed **30 November 2026**. Every figure in Section 5 is the output of a run
-performed on that date on the machine described in Section 3; none is quoted from
-memory. Section 6 states what is *not* covered, in the same detail as what is.
+Last executed **30 November 2026**; the automated suites were re-run unchanged on
+**2 December 2026**. Every figure in Section 5 is the output of a run performed on
+that date on the machine described in Section 3; none is quoted from memory.
+Section 6 states what is *not* covered, in the same detail as what is. Section 7 is
+the manual dry run of the demonstrator, performed on 2 December 2026, which is the
+only layer that tests what the room will see.
 
 ---
 
@@ -29,9 +32,13 @@ So verification is layered, and each layer answers a different question:
 | **2. Automated tests** | Do the pure, portable parts behave as specified? | `tests/`, `demo/clinical-src/src/` |
 | **3. Quality gates** | Did the trained model clear its release bar? | `module5_quality_tests.py` → `results/module5_quality_tests.json` |
 | **4. Measured evaluation** | How good is it, against what? | Modules 6–8, reported in `paper/lncs/` |
+| **5. Manual dry run** | Does the thing a person drives actually behave in the room? | §7, recorded by hand |
 
 Layer 4 is the research result and is reported in the manuscript. This document
-covers layers 1–3.
+covers layers 1–3 and 5. Layer 5 exists because the other four cannot reach it: a
+suite that passes under happy-dom says nothing about whether the page opens by
+double-click on a machine with the wifi off, which is the only way it will ever be
+shown.
 
 ---
 
@@ -338,7 +345,94 @@ records as a known correctness defect.
 
 ---
 
-## 7. Defects found by this suite
+## 7. Manual dry run of the demonstrator — 2 December 2026
+
+The automated suite checks the demonstrator's logic and its built artefact. It cannot
+check what the room sees. This is the record of driving the shipped page the way it
+will be driven at the viva: opened from `file://` by double-click, in real Chrome, at
+projector resolution, with no server and no network.
+
+**Method.** `demo/clinical/index.html` opened as `file:///…/demo/clinical/index.html`,
+window set to 1920 × 1080, every scene visited, every control exercised, console and
+network recorded throughout.
+
+### 7.1 What passed
+
+| Check | Result |
+|---|---|
+| Opens from `file://`, no server | Yes |
+| Console errors or warnings, whole session | **None** |
+| `demo_data.js` actually requested | Yes — 200 |
+| Network requests | 5, all `file://`, all 200, no failures |
+| External dependencies | **None.** Two inline `<script>` blocks, no `src`, no CDN, no webfont fetch — works with the wifi off |
+| Header integrity flag | Reads `MEASURED` |
+| All seven scenes render | Yes |
+| `next` / `back` buttons | One scene per click |
+| Arrow keys | One scene per press, wraps at both ends |
+| `play` / `pause` | Frames advance ~9 fps and loop (00246 → 00298 → 00246) |
+| `1 frame` / `3 frames` | Recomputes the comparison table and the claim line |
+| `reset view` | Returns the 3D camera |
+| `degenerate_horizons` | `[]` — empty, so no panel is showing a degenerate horizon |
+
+Total payload 4.1 MB: `index.html` 236 KB, `demo_data.js` 3.3 MB, 53 frames 584 KB.
+
+### 7.2 What the dry run found
+
+**1. The demonstrator wins at one frame ahead; the paper says constant velocity wins.**
+At the `1 frame` setting the page states *"GASR (ours) is the closest prediction 1 frame
+ahead"* — 53% of distance moved against straight-line motion's 55%. The manuscript
+concedes the opposite at k = 1 (constant velocity 0.00300, ours 0.00311, pooled over ten
+recordings). Both are true: the page computes from *one* sequence, as its own body text
+says, and the paper pools. Nothing here is wrong, but the two statements sit one slide
+apart and an examiner who has read §5 will notice. **Have the answer ready rather than
+discovering it at the podium.**
+
+**2. The sequence on screen is one of the two the image-space study scores negative.**
+`demo_data.js` carries `workspace_video4`. In `results/module10_imagespace.json`,
+video4 recovers **−3.9%** of the rendering headroom — one of only two negative
+recordings out of ten. The demonstrator is therefore running on a recording that the
+paper's own image-space test says prediction makes *worse* to render, while the page
+shows it winning on geometry. That is a real and defensible distinction — MPE measures
+geometry, PSNR headroom measures the rendered image, and the paper reports both — but
+it is only defensible if said out loud. The manuscript does not name which recordings
+were negative, so this is not visible to a reader; it becomes visible the moment anyone
+asks which recording the demo is.
+
+*Recommendation: keep video4 and own it.* "This is one of our two worst recordings by
+the rendering metric and it still wins on geometry" is a stronger sentence than
+anything a cherry-picked recording buys, and switching now would invite the question
+of why.
+
+**3. Rapid repeated presses advance only one scene.** `App.tsx:139` calls `go(si + 1)`
+with `si` read from the closure rather than a functional updater, so several events
+dispatched inside one React commit all compute the same destination. Six synchronous
+clicks advance one scene. At any human pace — including a presentation clicker — it is
+correct, which is why the keyboard walk above passes. It matters only if someone taps
+twice quickly and reads the missing second step as a frozen page.
+
+**4. Scene navigation wraps.** `go()` takes the index modulo seven, so pressing → on
+scene 7 lands on scene 1. Overshooting the end restarts the demonstration rather than
+stopping on the closing slide.
+
+**5. The header's leading number is unlabelled and disagrees with the data.**
+`App.tsx:233` prints `data.video`, which is the string `"3"`, with no caption — the top
+of the screen reads "3 · 256 points · 50 held-out moments". Beside a page whose controls
+are labelled "1 frame" and "3 frames", a bare "3" invites the reading "three frames
+ahead". The underlying workspace is `workspace_video4`, so the two identifiers do not
+even agree.
+
+### 7.3 Verdict
+
+The demonstrator is sound: it opens the way the spec promises, on its own, offline, with
+no errors, and every control does what it says. Findings 3–5 are cosmetic or
+pace-dependent and none of them will stop a demonstration. Findings 1 and 2 are not
+defects at all — they are places where the demonstrator and the manuscript are each
+correct about different things, and the only risk is being asked to reconcile them
+without having thought it through first.
+
+---
+
+## 8. Defects found by this suite
 
 Four, each of which had reached or would have reached a deliverable:
 
