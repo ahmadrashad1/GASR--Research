@@ -1,0 +1,152 @@
+% ============================================================================
+% Title page, declaration, abstract and contents.
+% Laid out to match the FYP-1 report the department already holds.
+% ============================================================================
+\thispagestyle{fancy}
+\begin{center}
+\vspace*{0.3in}
+
+{\large\bfseries\color{oxblood} FAST NATIONAL UNIVERSITY OF COMPUTER\\ AND EMERGING SCIENCES}
+
+\vspace{0.35em}
+{\small\color{dim} Islamabad Campus $\cdot$ Department of Computer Science}
+
+\vspace{0.5in}
+{\color{rule}\rule{0.82\textwidth}{0.8pt}}
+
+\vspace{0.3in}
+{\large\bfseries\color{flesh}
+ F\,I\,N\,A\,L\ \ Y\,E\,A\,R\ \ P\,R\,O\,J\,E\,C\,T\ \ ---\ \ F\,I\,N\,A\,L\ \ R\,E\,P\,O\,R\,T}
+
+\vspace{0.35in}
+
+{\huge\bfseries\color{oxblood}\setlength{\baselineskip}{1.22\baselineskip}
+ 4D Surgical Scene Reconstruction\\
+ and Tissue Deformation Prediction\\
+ from Monocular Laparoscopic Video\par}
+
+\vspace{0.5em}
+{\large\color{dim}\itshape A Self-Supervised Deep Learning Approach\\ without Clinical Labels}
+
+\vspace{0.3in}
+{\color{rule}\rule{0.82\textwidth}{0.8pt}}
+\vspace{0.3in}
+
+{\small
+\begin{tabular}{@{}p{0.3\textwidth}p{0.38\textwidth}>{\raggedleft\arraybackslash}p{0.17\textwidth}@{}}
+\toprule
+\textbf{Name} & \textbf{Primary Role} & \textbf{Student ID}\\
+\midrule
+Ahmad Rashad   & Model architecture, diffusion formulation and training & 22i-1175\\
+Shehroz Kashif & Inference, evaluation methodology and quality testing  & 22i-0771\\
+Humair Khan    & Rendering, visualisation, export and infrastructure    & 22i-2632\\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.35in}
+
+{\small\color{dim} Project ID: \textbf{S26-017-R-GASR} \quad$|$\quad
+ Supervisor: \textbf{Dr Akhtar Jamil}\\[0.45em]
+ Session 2026 \quad$|$\quad December 2026}
+
+\vspace{0.4in}
+\end{center}
+
+\newpage
+
+% ---------------------------------------------------------------------------
+\section*{Declaration}
+\addcontentsline{toc}{section}{Declaration}
+
+This report presents work carried out by the undersigned for the Final Year Project
+requirement of the BS Computer Science programme at FAST National University of
+Computer and Emerging Sciences, Islamabad, under the supervision of Dr Akhtar Jamil.
+
+Every quantitative result in this report is the output of a run of our own pipeline
+and is reproduced from the result files that run wrote. The report is built by a
+script that reads those files directly, so no figure in it has been typed in by
+hand and none can disagree with the measurement behind it. Where a result is weaker
+than a reader might expect, or weaker than a competing method, it is reported in the
+same place and the same terms as the results that favour us.
+
+Work by others is cited. The reconstruction stage builds on the published
+EndoGaussian method; our contribution begins where that stage ends.
+
+\vspace{0.4in}
+
+{\small
+\begin{tabular}{@{}p{0.29\textwidth}p{0.29\textwidth}p{0.29\textwidth}@{}}
+\rule{0.85\linewidth}{0.4pt} & \rule{0.85\linewidth}{0.4pt} & \rule{0.85\linewidth}{0.4pt}\\
+Ahmad Rashad & Shehroz Kashif & Humair Khan\\
+22i-1175 & 22i-0771 & 22i-2632\\
+\end{tabular}
+
+\vspace{0.4in}
+\begin{tabular}{@{}p{0.72\textwidth}@{}}
+\rule{0.39\linewidth}{0.4pt}\\
+Dr Akhtar Jamil \quad \textit{Supervisor}\\
+Department of Computer Science, FAST NUCES Islamabad\\
+\end{tabular}}
+
+\newpage
+
+% ---------------------------------------------------------------------------
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+Gaussian-splatting methods now reconstruct deforming endoscopic tissue at high
+fidelity and interactive rendering rates, but every such system is
+\emph{retrospective}: it describes deformation that has already been observed and
+says nothing about deformation that has not happened yet. A robot holding a
+retractor, or guidance drawn onto a surgeon's screen, must act on where tissue
+\emph{will be} by the time it moves, not on where it was when the camera last
+looked. This project addresses that gap from the geometry side.
+
+We built a nine-module pipeline that reconstructs a monocular laparoscopic
+recording as a deformable 3D Gaussian field, extracts a time-consistent trajectory
+of \numAnchors{} tracked tissue points, converts it into \numTrainWindows{}
+self-supervised training windows, and trains a conditional denoising diffusion model
+to predict the position of every point one to three frames ahead. The model is
+conditioned jointly on observed geometry and on the requested horizon, and is
+trained on the residual to constant-velocity extrapolation. No clinical, action or
+instrument annotation is used at any stage; supervision comes entirely from the
+recording's own future.
+
+Against \nMethods{} methods under identical inputs, optimiser and epoch budget, the
+model ranks \oursRank{} at \oursMPE{} Mean Point Error --- \gainOverStatic\,\%
+better than assuming tissue does not move, \gainOverCV\,\% better than
+constant-velocity extrapolation, and \gainOverNext\,\% better than the strongest
+learned baseline. The result is statistically significant: paired across all
+\nRecordings{} recordings, an exact Wilcoxon signed-rank test gives
+$p=\pNext{}$, with every comparison surviving Holm--Bonferroni correction at worst
+$p=\worstPaired{}$. The model also supplies a calibrated uncertainty estimate,
+correlating $r=\calibCorr{}$ with realised error, which no baseline in the
+comparison offers at any accuracy.
+
+Because the model is trained against the reconstruction's own output, we tested
+whether it has learned tissue motion or the reconstruction's artefacts. Rendering
+the predicted geometry back to image space over \imRenders{} renders recovers
+\imTissueRecovered\,\% of the available quality headroom inside the tissue mask,
+a median gain of \imTissueMedian{}\,dB on \imTissueWins{} of \imTissueTotal{}
+recordings ($p=\imTissueP{}$) --- a gain the supervision target cannot explain.
+
+We report the limits in the same detail. Constant velocity remains better at a
+one-frame horizon (\cvOneMPE{} against our \oursOneMPE{}); the advantage of a
+learned prior is a property of the horizon, and the useful range here is one to
+three frames. Reconstruction runs at \reconPSNR{}\,dB and \reconMinutes{} minutes
+per scene, which is neither state of the art nor real time, and is the single
+largest obstacle between this system and live use. Model selection and reporting
+share the same held-out windows, so the headline figures are mildly optimistic.
+The corpus is \numVideos{} recordings of one procedure type at one institution.
+This is a feasibility study on recorded video and supports no decision about a
+patient.
+
+\vspace{0.6em}
+\noindent\textbf{Keywords:} 4D Gaussian splatting $\cdot$ surgical scene
+reconstruction $\cdot$ denoising diffusion models $\cdot$ tissue deformation
+prediction $\cdot$ self-supervised learning $\cdot$ monocular endoscopy $\cdot$
+uncertainty calibration
+
+\newpage
+\tableofcontents
+\newpage

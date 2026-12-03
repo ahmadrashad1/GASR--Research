@@ -1,0 +1,258 @@
+% ============================================================================
+% 5. Results and Evaluation
+% ============================================================================
+
+\section{Results and Evaluation}
+\label{sec:results}
+
+Every number in this section is read from a result file written by the pipeline.
+The build script regenerates them from \texttt{results/} on each compilation, so
+this section cannot drift from the measurements behind it.
+
+\subsection{Experimental setup}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}p{0.26\textwidth}X@{}}
+\toprule
+Corpus & \numVideos{} monocular laparoscopic recordings, \totalFrames{} frames\\
+Tracked geometry & \numAnchors{} anchor points per frame, identity preserved\\
+Windows & \numTrainWindows{} training, \numValWindows{} validation
+          (\valFrac\,\% by time, seed \dataSeed{})\\
+Horizons & $k\in\{\predSteps\}$ frames\\
+Model & \numParams{} parameters, checkpoint at epoch \ckptEpoch{}\\
+Inference & DDIM, \ddimSteps{} steps, \ddimSamples{} samples averaged\\
+Hardware & NVIDIA T4 (Google Colab)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Reconstruction: the stage the prediction depends on}
+\label{sec:recon}
+
+\input{tab_recon}
+
+Reconstruction reaches \reconPSNR{}\,dB mean PSNR and \reconSSIM{}
+SSIM~\cite{wang2004ssim} across \reconVideos{} recordings, ranging from
+\reconPSNRworst{}\,dB on the worst to \reconPSNRbest{}\,dB on the best, at
+\reconMinutes{} minutes per scene.
+
+\subsubsection{Why no comparison here is a like-for-like one}
+
+Published figures on the EndoNeRF benchmark sit in the 34--38\,dB range, and it
+would be straightforward to place our \reconPSNR{}\,dB beside them in a table. We
+have not done so, because the comparison would mislead in three independent ways.
+
+\begin{enumerate}
+\item \textbf{Different data.} Those figures are measured on the EndoNeRF benchmark
+sequences. Ours are measured on our own recordings, which differ in resolution,
+illumination, motion magnitude and tissue type. PSNR is not transferable across
+datasets.
+\item \textbf{Different supervision.} The benchmark provides stereo depth. Our
+pipeline is monocular by design and uses an estimated depth prior. Monocular
+reconstruction of a deforming scene is a materially harder problem, and the gap is
+expected rather than surprising.
+\item \textbf{Different budget.} We run 20{,}000 iterations at
+\reconMinutes{} minutes per scene on a shared T4. EndoGaussian reports training
+within two minutes per scene on better hardware with a tuned configuration.
+\end{enumerate}
+
+\begin{honest}{What we can say, and what we cannot.}
+We cannot say our reconstruction is competitive with the state of the art. It is
+not, and the FYP-1 report's claim that it was competitive relied on a comparison
+table whose published figures were wrong by roughly 8\,dB. That table has been
+withdrawn and is not reproduced here.
+
+What we can say is that the reconstruction is \emph{sufficient for its purpose in
+this pipeline}. The evidence is the prediction result: a model trained on this
+geometry beats every baseline it is compared against, and the gain survives
+rendering back to image space. Geometry too unstable to learn from would not
+produce that.
+\end{honest}
+
+\subsection{Prediction accuracy}
+\label{sec:accuracy}
+
+\input{tab_comparison}
+
+Our model ranks \oursRank{} of \nMethods{} at \oursMPE{} Mean Point Error.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}Xrr@{}}
+\toprule
+\textbf{Comparison} & \textbf{Their MPE} & \textbf{Our gain}\\
+\midrule
+Zero motion --- assume tissue does not move & \naiveMPE{} & \gainOverStatic\,\%\\
+Constant velocity --- two-line extrapolation & \cvMPE{} & \gainOverCV\,\%\\
+\nextMethod{} --- strongest learned baseline, \nextParams{} parameters
+  & \nextMPE{} & \gainOverNext\,\%\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+In pixel terms, calibrated against the reconstruction's own camera intrinsics over
+\calibWindows{} windows: tissue moves \motionPxOne{} pixels per frame, and our
+prediction is wrong by \oursPxOne{} pixels at $k=1$ against the static baseline's
+\naivePxOverall{} pixels overall. These are sub-pixel quantities, and the report
+does not convert them to millimetres, because no part of this pipeline is
+calibrated to a physical scale.
+
+\subsubsection{Statistical significance}
+
+The \numValWindows{} validation windows are not independent --- they come from
+\nRecordings{} recordings, and windows within a recording overlap. Pooling them
+would overstate significance badly. We therefore compute per-recording means and
+test the \nRecordings{} paired differences with an exact Wilcoxon signed-rank
+test~\cite{wilcoxon1945}, enumerating all $2^{10}$ sign assignments rather than
+relying on a normal approximation.
+
+Against the strongest learned baseline, our model wins on \winsNext{} of
+\nRecordings{} recordings with a median gain of \medianGainNext\,\% and
+$p=\pNext{}$. Against the static baseline it wins on \videosBeatingNaive{} of
+\videosTotal{} with a median gain of \medianGainStatic\,\%. Applying
+Holm--Bonferroni correction~\cite{holm1979} across the family of comparisons,
+\pairedAllSignificant{} remain significant at the 0.05 level, the worst adjusted
+value being $p=\worstPaired{}$.
+
+\begin{honest}{The smallest $p$ this design can produce is \minPaired{}.}
+With $n=10$ paired samples, an exact two-sided Wilcoxon test cannot return a value
+below \minPaired{} no matter how large the effect. Our $p$-values are therefore near
+the floor of what the sample size permits, and a reader should take them as
+evidence of consistency across recordings rather than of a large effect. Ten
+recordings is a small sample, and that is a limitation of the corpus, not of the
+test.
+\end{honest}
+
+\subsection{Horizon behaviour: where a learned prior pays}
+
+\input{tab_rollout}
+
+\begin{honest}{Constant velocity beats us at one frame ahead.}
+At $k=1$, constant-velocity extrapolation scores \cvOneMPE{} against our
+\oursOneMPE{}. \bestAtOne{} is the better method at that horizon and we say so
+first, in the paper, in this report and in the demonstrator.
+\end{honest}
+
+This is neither surprising nor fatal, and the reason matters. Over a single frame,
+tissue motion is very nearly linear, and a straight line is extremely hard to
+improve on. Straight-line extrapolation then \emph{diverges}: by rollout step
+\rolloutCross{}, doing nothing at all beats constant velocity, which by step 10 is
+\cvOverNaiveTen\,\% worse than the static baseline. Our model does not diverge.
+
+The honest statement of the result is therefore about the horizon rather than the
+architecture: \textbf{the useful range of a learned prior here is one to three
+frames}, with constant velocity preferable below it and every method degrading
+above it.
+
+\subsection{Uncertainty calibration}
+
+\input{tab_direction}
+
+Sampling \numHypotheses{} futures from a single context window and taking their
+spread yields an uncertainty estimate correlating $r=\calibCorr{}$ with realised
+error. Where the model is unsure, it is in fact more often wrong.
+
+This is the capability with no substitute in the comparison. Our margin over the
+\nextParams{}-parameter MLP is \gainOverNext\,\%, which is real but modest, and a
+reader may reasonably ask whether a \numParams{}-parameter diffusion model earns
+that margin. The answer is that \textbf{none of the other \nMethods{} methods
+produces a confidence estimate at all}. A deterministic regressor emits one number
+and has no mechanism to say how much to trust it. For a system whose output might
+inform an action near tissue, knowing when the model does not know is not a
+refinement of accuracy --- it is a different and arguably more important property.
+
+\subsection{Image-space validation: has it learned tissue, or the reconstruction?}
+\label{sec:imagespace}
+
+Our supervision target is the reconstruction's own trajectory. A reviewer can
+reasonably object that the model may have learned to forecast the deformation
+network's artefacts rather than tissue motion, and that every geometric metric in
+this report would look identical either way.
+
+The measurement that settles it renders the predicted geometry back to image space
+and compares the rendered frame against the \emph{real} future video frame. That
+path touches the reconstruction only through the renderer, never through the target,
+so an artefact the model had memorised would not improve it. Over \imRenders{}
+renders from \imOrigins{} origins across all \numVideos{} recordings:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
+\toprule
+ & \textbf{Static} & \textbf{Ours} & \textbf{Reconstruction} & \textbf{Recovered}\\
+\midrule
+Full frame      & \imStaticPSNR{} & \imOursPSNR{} & \imReconPSNR{} & \imRecovered\,\%\\
+Tissue mask only& \imTissueStatic{} & \imTissueOurs{} & \imTissueRecon{} & \imTissueRecovered\,\%\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Inside the tissue mask --- the region the model actually predicts --- prediction
+recovers \imTissueRecovered\,\% of the headroom between doing nothing and the
+reconstruction's own ceiling, a median gain of \imTissueMedian{}\,dB on
+\imTissueWins{} of \imTissueTotal{} recordings, $p=\imTissueP{}$. On the full frame
+the gain is smaller (\imFullMedian{}\,dB, \imFullWins{} of \imFullTotal{},
+$p=\imFullP{}$), which is expected: much of the frame is background the model does
+not claim to predict.
+
+\begin{honest}{The image-space gain is real, positive, and small --- and it vanishes with horizon.}
+At $k=1$ prediction recovers \imRecFirstK\,\% of the headroom. At $k=3$ it recovers
+\imRecLastK\,\%, which is indistinguishable from nothing, and the full-frame test at
+the longest horizon is not significant ($p=\imFullLastP{}$). Two of the ten
+recordings are negative.
+
+So the correct conclusion is narrow and we state it narrowly: the prediction
+survives rendering, which the supervision target cannot explain, \emph{at short
+horizon only}. It is evidence that the model has learned something about tissue. It
+is not evidence that the effect is large.
+\end{honest}
+
+\subsection{Sensitivity and ablations}
+
+% The manuscript's tab_inference/tab_context pair is two side-by-side minipages
+% sized for the LNCS column at a 10pt base. At this report's 11pt they overflow,
+% so the headline rows are set here from the same macros instead.
+\begin{table}[t]
+\caption{Module 8 sensitivity. Inference cost is measured over \hpoSubset{}
+validation windows; context length retrains the backbone from scratch for
+\ctxEpochs{} epochs at each window, so these figures measure the setting and not
+the deployed epoch-\ckptEpoch{} checkpoint.}
+\label{tab:sensitivity}
+\centering\small
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+\textbf{Study} & \textbf{Setting} & \textbf{MPE} & \textbf{Cost} & \\
+\midrule
+\multirow{3}{*}{Inference cost}
+  & \hpoBestSteps{} steps, \hpoBestSamples{} samples & \hpoBestMPE{} & --- & most accurate\\
+  & \hpoKneeSteps{} steps, \hpoKneeSamples{} samples & \hpoKneeMPE{} & \hpoKneePasses{} passes & knee\\
+  & \ddimSteps{} steps, \ddimSamples{} samples & \hpoDeployedMPE{} & \hpoDeployedPasses{} passes & \textbf{deployed}\\
+\midrule
+\multirow{2}{*}{Context length}
+  & $W=\ctxBest{}$ frames  & \ctxBestMPE{}     & --- & best\\
+  & $W=\ctxDeployed{}$ frames & \ctxDeployedMPE{} & $\sim\ctxTrainRatio\times$ train & \textbf{deployed}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two findings from Module 8 are worth surfacing because both argue against our own
+deployed configuration.
+
+\textbf{Inference cost.} The deployed setting (\ddimSteps{} steps,
+\ddimSamples{} samples) scores \hpoDeployedMPE{}. A setting at \hpoKneeSteps{}
+steps reaches \hpoKneeMPE{} --- within \hpoDeployedPenalty\,\% --- for roughly
+\hpoDeployedSpeedup$\times$ less computation. We report the deployed figure as the
+headline because it is what the rest of the evaluation used, but a deployment
+should take the knee.
+
+\textbf{Context length.} A \ctxBest{}-frame context scores \ctxBestMPE{} against
+\ctxDeployedMPE{} for the deployed \ctxDeployed{} frames, a \ctxPenalty\,\% penalty
+for the longer window we actually use. This contradicts the configuration we
+shipped, and we report it rather than quietly adopting the better setting after the
+fact.
+
+\subsection{Quality gates}
+
+Module 5 defines \numQualityTests{} release gates, of which \numQualityPassed{}
+pass. The headline gate requires the trained model to beat both the static and
+constant-velocity baselines on Chamfer Distance at the deployed configuration:
+\gateCD{} against \naiveCD{} static, a \gateGainNaive\,\% margin, and
+\gateGainCV\,\% over constant velocity.

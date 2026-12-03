@@ -3,7 +3,7 @@
 **4D Surgical Scene Reconstruction and Deformation Prediction**
 
 FAST NUCES Islamabad · Ahmad Rashad (22i-1175), Shehroz Kashif (22i-0771),
-Humair Khan (22i-2623) · Supervisor: Dr Akhtar Jamil
+Humair Khan (22i-2632) · Supervisor: Dr Akhtar Jamil
 Assembled 2 December 2026.
 
 ---
@@ -23,6 +23,7 @@ measurement of how far it gets.
 
 | If you have | Open |
 |---|---|
+| you are the examiner | `0-final-report/` — the submitted FYP-2 final report, 27 pp |
 | 2 minutes | `2-presentation/FYP2_Final_Eval_Deck.pdf` |
 | 10 minutes | `1-paper/GASR_LNCS.pdf` — 18 pages, LNCS format |
 | a laptop and curiosity | `3-demonstrator/index.html` — **double-click it.** No server, no install, no network |
@@ -61,6 +62,10 @@ measurement of how far it gets.
 ## The folders
 
 ```
+0-final-report/    The FYP-2 final report submitted to the department, 27 pp,
+                   and the LaTeX that builds it. Numbers are injected from
+                   results/ by the same generator the manuscript uses.
+
 1-paper/           The manuscript, 18 pp LNCS, and the LaTeX that builds it.
                    Every number is injected from results/ by make_tables.py, so the
                    paper cannot print a figure that was not measured.

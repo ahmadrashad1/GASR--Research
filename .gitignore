@@ -127,3 +127,20 @@ presentation/viva-prep/assets/endoscope.jpg
 fyp-finalised/*
 !fyp-finalised/README.md
 !fyp-finalised/assemble.sh
+
+# Build products of the FYP-2 final report. Same rule as the manuscript's PDF:
+# generated_*.tex and tab_*.tex are regenerated from results/ by every build, and
+# the PDF is rebuilt by report/build.sh. The .tex sources ARE tracked.
+report/FYP2-FinalReport-S26-017-R-GASR.pdf
+report/main.pdf
+report/generated_macros.tex
+report/generated_tables.tex
+report/tab_*.tex
+report/figures/
+report/*.log
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.out
+report/*.toc
+report/*.xdv

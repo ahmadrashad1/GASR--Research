@@ -1,0 +1,87 @@
+% ============================================================================
+% Shared preamble for the FYP-2 final report.
+%
+% Letter paper, to match the FYP-1 report the department already has on file.
+% ============================================================================
+\usepackage[letterpaper,top=1.05in,bottom=1.05in,left=1.05in,right=1.05in,
+            headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, calc}
+\usepackage[hidelinks,bookmarks=true,bookmarksnumbered=true]{hyperref}
+
+% The project's own colours, the ones the deck and the demonstrator use, so the
+% report does not look like a different project's document.
+\definecolor{oxblood}{HTML}{2A1412}
+\definecolor{blood}{HTML}{C1121F}
+\definecolor{flesh}{HTML}{A85A4A}
+\definecolor{dim}{HTML}{6F5B58}
+\definecolor{rule}{HTML}{E3DAD8}
+\definecolor{panel}{HTML}{F7F3F2}
+
+\hypersetup{linkcolor=blood, citecolor=blood, urlcolor=blood,
+            pdftitle={4D Surgical Scene Reconstruction and Tissue Deformation
+                      Prediction from Monocular Laparoscopic Video},
+            pdfauthor={Ahmad Rashad, Shehroz Kashif, Humair Khan}}
+
+% --- running head and foot, as in the FYP-1 report ---------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize\color{dim}4D Surgical Reconstruction \& Deformation Prediction}
+\fancyhead[R]{\footnotesize\color{dim}FAST NUCES Islamabad $\cdot$ FYP-2 Final Report}
+\fancyfoot[C]{\footnotesize\color{dim}Supervised by Dr Akhtar Jamil $\cdot$ FAST NUCES,
+  Islamabad $\cdot$ Department of Computer Science $\cdot$ 2026}
+\fancyfoot[R]{\footnotesize\color{dim}\thepage}
+
+% --- headings ----------------------------------------------------------------
+\titleformat{\section}{\Large\bfseries\color{oxblood}}{\thesection}{0.7em}{}
+  [\vspace{-0.6em}{\color{rule}\rule{\textwidth}{0.8pt}}]
+\titleformat{\subsection}{\large\bfseries\color{oxblood}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{flesh}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.9em}
+\titlespacing*{\subsection}{0pt}{1.25em}{0.6em}
+\titlespacing*{\subsubsection}{0pt}{1em}{0.45em}
+
+% width is \linewidth, not \textwidth: two of the generated tables are minipages
+% designed to sit side by side, and a caption sized to the full text width
+% overflows them by about 250pt.
+\captionsetup{font=small, labelfont={bf,color=oxblood}, width=0.96\linewidth}
+\setlist[itemize]{leftmargin=1.3em, itemsep=0.25em, topsep=0.4em}
+\setlist[enumerate]{leftmargin=1.5em, itemsep=0.25em, topsep=0.4em}
+
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% A boxed aside, used where the report has to say something against its own
+% interest and should not be able to hide it in a paragraph.
+% A list rather than a tabular, so a long aside breaks across a page instead of
+% overflowing the bottom margin.
+\newenvironment{honest}[1]
+  {\par\medskip
+   \begin{list}{}{%
+     \setlength{\leftmargin}{1.6em}\setlength{\rightmargin}{0.4em}%
+     \setlength{\listparindent}{0pt}\setlength{\itemindent}{0pt}%
+     \setlength{\topsep}{0.3em}\setlength{\parsep}{0.35em}}%
+   \item[]\textcolor{blood}{\rule[-0.12em]{2.5pt}{0.95em}}\hspace{0.55em}%
+   \textbf{\color{oxblood}#1}\par\nopagebreak\vspace{0.15em}\itshape\small}
+  {\end{list}\medskip}
+
+\newcommand{\keyfig}[2]{{\color{blood}\textbf{#1}}\,{\footnotesize\color{dim}#2}}

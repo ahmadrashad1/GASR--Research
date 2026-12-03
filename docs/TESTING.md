@@ -2,7 +2,7 @@
 
 **Project S26-017-R-GASR — 4D Surgical Scene Reconstruction and Deformation Prediction**
 FAST NUCES Islamabad · Ahmad Rashad (22i-1175), Shehroz Kashif (22i-0771),
-Humair Khan (22i-2623) · Supervisor: Dr Akhtar Jamil
+Humair Khan (22i-2632) · Supervisor: Dr Akhtar Jamil
 
 Last executed **30 November 2026**; the automated suites were re-run unchanged on
 **2 December 2026**. Every figure in Section 5 is the output of a run performed on

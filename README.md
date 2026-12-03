@@ -2,7 +2,7 @@
 
 Final-year project **S26-017-R-GASR**, FAST National University of Computer and
 Emerging Sciences, Islamabad.
-Ahmad Rashad (22i-1175), Shehroz Kashif (22i-0771), Humair Khan (22i-2623).
+Ahmad Rashad (22i-1175), Shehroz Kashif (22i-0771), Humair Khan (22i-2632).
 Supervisor: Dr Akhtar Jamil.
 
 Reconstructs a deformable 4D scene from **monocular** laparoscopic video and forecasts

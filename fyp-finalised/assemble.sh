@@ -31,8 +31,15 @@ take() {                       # take <src> <dest-dir> [note-if-absent]
 }
 
 echo "assembling $OUT"
-rm -rf "$OUT"/[1-7]-*
+rm -rf "$OUT"/[0-7]-*
 mkdir -p "$OUT"
+
+# 0 · the final report, which is what the department receives
+take report/FYP2-FinalReport-S26-017-R-GASR.pdf  0-final-report  "run report/build.sh"
+for f in main.tex preamble.tex frontmatter.tex body1.tex body2.tex body3.tex \
+         body4.tex build.sh; do
+  take "report/$f"                     0-final-report/source
+done
 
 # 1 · the paper, and the source it is built from
 take paper/lncs/GASR_LNCS.pdf          1-paper            "run paper/lncs/build.sh"
