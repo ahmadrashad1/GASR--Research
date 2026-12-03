@@ -1,6 +1,6 @@
 # Review — "One point, 0.88 pixels"
 
-196 s · 1920 × 1080 · 30 fps · 10 scenes · silent.
+196 s · 1920 × 1080 · 30 fps · 10 scenes · one low tick per number, no speech or music.
 Checked and reviewed 1 December 2026, before the delivery render.
 
 ## Check
@@ -23,7 +23,9 @@ Checked and reviewed 1 December 2026, before the delivery render.
 ## Warnings left, and why
 
 - **`timeline_track_too_dense` × 9.** It fires at four timed elements; every scene in a ten-scene explainer has five to nine. Splitting each into sub-sub-compositions would make the project harder to edit, not easier, which is the thing the warning is protecting. Left.
-- **`film_silent`.** Deliberate, and chosen with the storyline: *"Silent, with one low tick when a number lands."* This is a study aid meant to be replayed; a music bed is tiring by the fourth pass. The ticks are not in yet — they need sound assets, and they are the obvious next pass if wanted.
+- **`film_silent`.** Resolved 3 December 2026. The storyline asked for *"silent, with one low tick when a number lands"* and the first render shipped without the ticks, which is why it read as having no sound. `assets/make_ticks.sh` now synthesises eight ticks (`assets/ticks.mp3`), one at each number's landing, and the root timeline plays them. The track is a synthesised tone, not sampled, so it carries no licence.
+  - The first attempt at a WAV track made the renderer's audio pass stall for 300 s, so the track is a 96 kbps mono MP3.
+  - Each tick was checked against the rendered audio at its time: -20.8 dB at the tick, silence between.
 
 ## Against the spec's QA list
 

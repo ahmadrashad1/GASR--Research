@@ -58,7 +58,7 @@ take demo/clinical/frames              3-demonstrator  "real endoscopic stills �
 # 4 · the viva film
 mkdir -p "$OUT/4-viva-film"
 if compgen -G "$ROOT/presentation/viva-prep/renders/*.mp4" >/dev/null; then
-  cp "$ROOT"/presentation/viva-prep/renders/*.mp4 "$OUT/4-viva-film/"
+  cp "$(ls -t "$ROOT"/presentation/viva-prep/renders/*.mp4 | head -1)" "$OUT/4-viva-film/"
   copied=$((copied + 1))
 else
   missing+=("presentation/viva-prep/renders/*.mp4  — cd presentation/viva-prep && npm run render")
