@@ -1,0 +1,53 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s9-lab { top: 128px; } #s9-q { top: 166px; }
+    .s9-c { position: absolute; left: 120px; width: 1500px; z-index: 20;
+            border-left: 3px solid #d62828; padding: 18px 0 18px 30px; }
+    #s9-c1 { top: 336px; } #s9-c2 { top: 538px; } #s9-c3 { top: 740px; }
+    .s9-c .h { font-weight: 600; font-size: 40px; color: #2a1412; letter-spacing: -.015em; }
+    .s9-c .d { font-size: 30px; line-height: 1.4; color: #6f5b58; margin-top: 10px; }
+    #s9-end { top: 950px; width: 1640px; }
+  </style>
+
+  <div id="root" data-composition-id="s9" data-width="1920" data-height="1080">
+    <div id="s9-lab" class="col clip" data-start="0" data-duration="22" data-track-index="0">
+      <div class="s9-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s9-q" class="qblock clip" data-start="0.1" data-duration="21.9" data-track-index="1">
+      <div class="s9-in"><div class="q">“What is wrong with this work?”</div></div>
+    </div>
+
+    <div id="s9-c1" class="s9-c clip" data-hold data-start="2.8" data-duration="19.2" data-track-index="2">
+      <div class="s9-in">
+        <div class="h">The reconstruction is <span class="red">not</span> state of the art.</div>
+        <div class="d">26.37 dB against a published 34–38. It is also not comparable — different sequences, mostly stereo supervision where we have a monocular prior. We claim only that it is good enough to predict from, and slide 11 of the deck measures that.</div>
+      </div>
+    </div>
+    <div id="s9-c2" class="s9-c clip" data-start="6.6" data-duration="15.4" data-track-index="3">
+      <div class="s9-in">
+        <div class="h">Selection and reporting share the same windows.</div>
+        <div class="d">So the figures are mildly optimistic. Leave-one-recording-out is written as Module 10 Study B, about three hours of compute, and we did not run it.</div>
+      </div>
+    </div>
+    <div id="s9-c3" class="s9-c clip" data-hold data-start="10.4" data-duration="11.6" data-track-index="4">
+      <div class="s9-in">
+        <div class="h">16.9 minutes per scene.</div>
+        <div class="d">Structurally incompatible with live use, and no faster GPU fixes it. It needs feed-forward reconstruction, which is a research programme rather than a tuning job.</div>
+      </div>
+    </div>
+    <div id="s9-end" class="col clip" data-hold data-start="14.6" data-duration="7.4" data-track-index="5">
+      <div class="s9-in"><div class="body">Say all three before you are asked. A panel that finds a gap itself trusts the rest less.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s9-lab .s9-in", 0); e("#s9-q .s9-in", 0.1);
+    e("#s9-c1 .s9-in", 2.8); e("#s9-c2 .s9-in", 6.6); e("#s9-c3 .s9-in", 10.4);
+    e("#s9-end .s9-in", 14.6);
+    window.__timelines["s9"] = tl;
+  </script>
+</template>

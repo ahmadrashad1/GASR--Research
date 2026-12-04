@@ -1,0 +1,251 @@
+% ============================================================================
+% 1. Introduction and Problem Domain
+% 2. Literature Review
+% ============================================================================
+
+\section{Introduction and Problem Domain}
+
+\subsection{Research Context}
+
+Minimally invasive surgery is performed through a camera. The surgeon's entire view
+of the operative field is a monocular video stream from a laparoscope, and
+everything a computer-assisted system knows about the patient's anatomy during the
+procedure must be inferred from that stream. Tissue in that stream is never still:
+it moves with respiration, with the cardiac pulse, with insufflation pressure, and
+with every retraction and dissection the surgeon performs.
+
+Reconstructing this moving anatomy in three dimensions has advanced quickly. Neural
+radiance fields brought photorealistic novel-view synthesis to static
+scenes~\cite{mildenhall2020nerf}, and EndoNeRF extended the idea to deformable
+surgical tissue~\cite{wang2022endonerf}, with LerPlane improving its
+speed~\cite{ruan2023lerplane}. The arrival of 3D Gaussian
+splatting~\cite{kerbl2023gaussian} changed the economics of the problem: an explicit
+set of anisotropic Gaussian primitives, rasterised rather than ray-marched, trains
+in minutes rather than hours and renders in real time. Surgical adaptations followed
+rapidly --- EndoGaussian~\cite{liu2024endogaussian},
+Endo-4DGS~\cite{huang2024endo4dgs}, Deform3DGS~\cite{yang2024deform3dgs},
+and more recently feature-enriched~\cite{chen2025featureendogaussian} and
+depth-regularised~\cite{gao2025endordgs} variants.
+
+Every one of these systems shares a property that is easy to overlook because it is
+universal: they are \emph{retrospective}. Each reconstructs deformation that has
+already been observed. Given a recording, such a system can tell you with high
+fidelity where the tissue was at any observed instant, and can render that instant
+from a new viewpoint. None of them says anything about where the tissue will be
+next.
+
+\subsection{Research Problem Statement}
+
+For a passive visualisation tool, retrospection is sufficient. For anything that
+\emph{acts}, it is not.
+
+Consider a robotic system holding a retractor against a moving liver, or an
+augmented-reality overlay marking a resection margin on the surgeon's monitor. Both
+must commit to a position now and have it be correct a short time later, because
+sensing, computation and actuation all take time. A system that responds to where
+the tissue \emph{is} has already responded to where it \emph{was}. The gap is small
+in absolute terms --- in our data, tissue moves on the order of \motionPxOne{}
+pixels per frame --- but it is exactly the gap that determines whether an overlay
+sits on the anatomy or beside it.
+
+Closing that gap requires predicting future tissue geometry. Three properties make
+this hard in the surgical setting, and together they explain why the problem has
+remained open:
+
+\begin{enumerate}
+\item \textbf{There are no labels.} Supervised learning of deformation would need
+ground-truth future geometry, which does not exist for real surgical recordings.
+Nobody has instrumented a liver with position sensors during a cholecystectomy.
+\item \textbf{The signal is tiny.} Per-frame tissue displacement is a fraction of a
+pixel to a few pixels. Any representation that does not isolate motion from absolute
+position will drown the quantity to be predicted in the quantity carrying it --- a
+failure this project encountered directly, and Section~\ref{sec:defect} describes.
+\item \textbf{The future is not unique.} Tissue under a surgeon's instrument has
+genuinely multiple plausible next states. A model that returns a single point
+estimate must return the conditional mean, which is the average of futures rather
+than any future, and which carries no indication of how uncertain it is.
+\end{enumerate}
+
+\subsection{Research Objectives}
+
+The project was proposed with five objectives. They are restated here as approved,
+with the outcome of each recorded against it; Section~\ref{sec:results} supplies the
+evidence and Section~\ref{sec:limits} the qualifications.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}p{0.03\textwidth}X p{0.17\textwidth}@{}}
+\toprule
+& \textbf{Objective} & \textbf{Outcome}\\
+\midrule
+1 & Reconstruct deformable surgical scenes in 4D from monocular laparoscopic video
+    using Gaussian splatting. & \textbf{Met.} \reconVideos{} recordings at
+    \reconPSNR{}\,dB mean PSNR.\\
+2 & Achieve reconstruction quality competitive with the state of the art. &
+    \textbf{Not met.} See below.\\
+3 & Extract time-consistent 4D geometry with preserved point identity. &
+    \textbf{Met.} \numAnchors{} anchors tracked across every frame.\\
+4 & Learn tissue deformation dynamics self-supervised, without labelled deformation
+    data. & \textbf{Met.} \numTrainWindows{} windows, no annotation of any kind.\\
+5 & Predict future tissue geometry and demonstrate it beats non-learned baselines. &
+    \textbf{Met,} within a bounded horizon.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{honest}{Objective 2 was not met, and we state that before a reader finds it.}
+Our reconstruction reaches \reconPSNR{}\,dB. Published figures on the EndoNeRF
+benchmark for comparable methods are in the 34--38\,dB range. We are approximately
+8\,dB short, and no reading of our numbers makes them competitive.
+
+Two things are worth saying alongside that. First, the comparison is not
+like-for-like: published figures are reported on a public benchmark with largely
+stereo supervision, ours on our own monocular recordings, and
+Section~\ref{sec:recon} sets out why the two numbers are not directly comparable.
+Second, reconstruction in this project is a \emph{means}, not the result. Its job is
+to produce geometry stable enough to learn deformation from, and the prediction
+results in Section~\ref{sec:results} establish that it does that job. But the
+objective as written said ``competitive with state of the art'', and we did not
+achieve it.
+\end{honest}
+
+\subsection{Contributions}
+
+\begin{enumerate}
+\item \textbf{A complete monocular pipeline from raw laparoscopic video to predicted
+future geometry}, in nine modules, running end to end and producing measured output
+at every stage.
+
+\item \textbf{A conditional denoising diffusion model for tissue deformation} that
+is conditioned jointly on observed geometry and on the requested prediction horizon,
+and trained on the residual to constant-velocity extrapolation rather than on
+absolute position.
+
+\item \textbf{An identity-preserving geometric representation} that makes Mean Point
+Error computable. Chamfer Distance, the usual metric for point sets, matches each
+predicted point to its nearest neighbour and so cannot detect a prediction that puts
+the right points in the wrong correspondence. Our representation scores each point
+against its own future.
+
+\item \textbf{A calibrated uncertainty estimate}, obtained by sampling
+\numHypotheses{} futures from one context window, correlating $r=\calibCorr{}$ with
+realised error. None of the \nMethods{} methods we compare against offers one.
+
+\item \textbf{An evaluation we are prepared to defend}, including a rigorous
+negative result. We identify and publish the horizon at which a two-line formula
+beats our model, and we test --- in image space, through the renderer --- whether
+the model has learned tissue motion or the reconstruction's own artefacts.
+
+\item \textbf{A diagnosis and repair of a representation defect} that caused the
+first trained model to collapse to the conditional mean, documented in
+Section~\ref{sec:defect} because the diagnosis is more transferable than the fix.
+\end{enumerate}
+
+\section{Literature Review}
+
+\subsection{Neural radiance fields for surgical reconstruction}
+
+NeRF~\cite{mildenhall2020nerf} represents a scene as a continuous volumetric
+function from position and view direction to colour and density, optimised by
+differentiable ray marching against posed images. Its quality was transformative;
+its cost was not practical for surgery, where scenes deform and procedures are long.
+
+EndoNeRF~\cite{wang2022endonerf} adapted the formulation to deformable endoscopic
+tissue, introducing a canonical field plus a time-dependent deformation and handling
+tool occlusion by masking. It established the benchmark the field still reports on.
+LerPlane~\cite{ruan2023lerplane} reduced optimisation time substantially by
+factorising the 4D field into planar features. Both remain ray-marching methods, and
+both are supervised with stereo depth on the standard benchmark --- a point that
+matters for any comparison with monocular work, and one we return to in
+Section~\ref{sec:recon}.
+
+\subsection{Gaussian splatting and its surgical adaptations}
+
+3D Gaussian splatting~\cite{kerbl2023gaussian} replaced the implicit field with an
+explicit set of anisotropic 3D Gaussians, each carrying position, covariance,
+opacity and spherical-harmonic colour, rasterised by projection and alpha
+compositing. Because rasterisation is far cheaper than ray marching, training
+collapses to minutes and rendering reaches real-time rates.
+
+The surgical adaptations differ mainly in how they model time.
+EndoGaussian~\cite{liu2024endogaussian}, which our reconstruction stage builds on,
+pairs a static Gaussian field with a deformation network mapping position and time
+to an offset. Endo-4DGS~\cite{huang2024endo4dgs} uses depth priors to constrain
+monocular reconstruction. Deform3DGS~\cite{yang2024deform3dgs} gives each Gaussian a
+learned temporal basis, and deformable 3DGS~\cite{yang2024deformable3dgs} develops
+the general dynamic-scene case. Recent work adds semantic
+features~\cite{chen2025featureendogaussian} and depth
+regularisation~\cite{gao2025endordgs}, and foundation-model
+priors~\cite{liu2025foundation} are beginning to appear.
+
+What unites them is the retrospective property. Each models deformation as a
+function of observed time. Evaluated at a future time, such a model extrapolates a
+learned temporal basis with no mechanism for the dynamics of tissue --- it is
+interpolation machinery asked to do a different job.
+
+\subsection{Diffusion models and their geometric applications}
+
+Denoising diffusion probabilistic models~\cite{ho2020ddpm} learn to reverse a
+gradual noising process, and generate by iteratively denoising from noise.
+DDIM~\cite{song2021ddim} made sampling deterministic and far cheaper. Improvements
+relevant to this project include cosine noise schedules~\cite{nichol2021improved},
+the velocity parameterisation~\cite{salimans2022progressive}, which stays
+numerically well-conditioned where noise prediction degenerates at small
+displacement scales, and Min-SNR loss weighting~\cite{hang2023minsnr}, which stops
+easy high-noise timesteps from dominating the gradient. All three are used here.
+
+Diffusion has been applied to point clouds for
+generation~\cite{luo2021diffusionpc} and to trajectory
+forecasting~\cite{mao2023leapfrog, bae2024singulartrajectory,
+han2024geometrictrajectory}. In the medical domain, diffusion has been used for
+liver motion~\cite{xie2025liverdiffusion} and for video
+prediction~\cite{hoppe2022videodiffusion, gao2021futureframe}. The property that
+makes diffusion the right choice here is not accuracy but \emph{multiplicity}: a
+diffusion model samples, so several futures can be drawn from one context and their
+spread read as confidence. A deterministic regressor must emit the conditional mean
+and has no equivalent.
+
+\subsection{Self-supervised learning on deformable geometry}
+
+Where labels are unavailable, the sequence's own future supplies them.
+PointRNN~\cite{fan2019pointrnn} and its PointLSTM variant predict future point
+clouds self-supervised; MoNet~\cite{lu2021monet} and
+PCPNet~\cite{luo2023pcpnet} develop the idea, and
+Mersch et al.~\cite{mersch2021selfsupervised} apply it to LiDAR sequences. These
+inform our baselines directly: PointLSTM is among the \nMethods{} methods in
+Section~\ref{sec:accuracy}.
+
+Metric choice matters here. Chamfer Distance~\cite{fan2017pointset} is standard for
+point sets but matches each point to its nearest neighbour, which conceals identity
+errors. Because our representation preserves identity across frames, we report Mean
+Point Error as the headline and Chamfer alongside it.
+
+\subsection{Synthesis and the research gap}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}p{0.24\textwidth}XX@{}}
+\toprule
+\textbf{Line of work} & \textbf{What it provides} & \textbf{What is missing}\\
+\midrule
+Surgical 4DGS~\cite{liu2024endogaussian, huang2024endo4dgs, yang2024deform3dgs}
+  & High-fidelity, real-time reconstruction of observed deformation
+  & No prediction; evaluating past the observed window extrapolates a temporal basis\\
+Point-cloud forecasting~\cite{fan2019pointrnn, mersch2021selfsupervised}
+  & Self-supervised future geometry
+  & Rigid outdoor scenes; deterministic, so no confidence estimate\\
+Surgical video prediction~\cite{gao2021futureframe, hoppe2022videodiffusion}
+  & Anticipates the surgical future
+  & Predicts pixels, not geometry; typically conditioned on instrument actions\\
+Medical motion diffusion~\cite{xie2025liverdiffusion, dalca2019diffeomorphic}
+  & Generative models of anatomical motion
+  & Pre-operative imaging, not intra-operative monocular video\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The gap is specific. No existing system takes a monocular surgical recording,
+reconstructs it in 4D, and predicts the \emph{geometry} of the next instants
+self-supervised and with calibrated confidence. Concurrent 2026
+preprints~\cite{surggmf2026, obsref2026} have begun to approach surgical Gaussian
+forecasting, which confirms the direction is live; neither reports an
+identity-preserving geometric metric or a calibrated uncertainty estimate on
+monocular input.

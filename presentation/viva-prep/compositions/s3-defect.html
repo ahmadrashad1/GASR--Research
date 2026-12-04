@@ -1,0 +1,85 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s3-lab { top: 128px; } #s3-q { top: 166px; }
+    /* The ratio drawn at the ratio: a 1200 px bar for the tensor the encoder
+       reads, and the 12 px at its end that is the quantity to be predicted.
+       One per cent, drawn as one per cent. No magnification, so no lie. */
+    #s3-bars { position: absolute; left: 120px; top: 372px; width: 1200px; height: 150px; z-index: 20; }
+    #s3-carrier { position: absolute; left: 0; top: 46px; width: 1200px; height: 26px; background: #e3dad8; transform-origin: left center; }
+    #s3-signal  { position: absolute; left: 1188px; top: 40px; width: 12px; height: 38px; background: #d62828; }
+    #s3-cap-c { position: absolute; left: 0; top: 92px; }
+    #s3-cap-s { position: absolute; left: 740px; top: -54px; width: 460px; text-align: right; }
+    #s3-fig  { top: 572px; } #s3-disp { top: 638px; }
+    #s3-why  { top: 790px; width: 1180px; }
+    #s3-rows { position: absolute; left: 120px; top: 318px; width: 1180px; z-index: 20; }
+    .s3-row { display: flex; gap: 54px; align-items: baseline; margin-bottom: 20px; }
+    .s3-row .k { font-family: var(--mono); font-size: 30px; color: #a85a4a; width: 132px; }
+    .s3-row .v { font-family: var(--mono); font-size: 38px; color: #2a1412; width: 300px; }
+    #s3-verdict { top: 606px; } #s3-flat { top: 824px; width: 1300px; }
+  </style>
+
+  <div id="root" data-composition-id="s3" data-width="1920" data-height="1080">
+    <div id="s3-lab" class="col clip" data-start="0" data-duration="26" data-track-index="0">
+      <div class="s3-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s3-q" class="qblock clip" data-start="0.1" data-duration="25.9" data-track-index="1">
+      <div class="s3-in"><div class="q">“Why did the first version of your model fail?”</div></div>
+    </div>
+
+    <div id="s3-bars" class="clip" data-start="2.6" data-duration="11.6" data-track-index="2">
+      <div id="s3-carrier"></div>
+      <div id="s3-signal"></div>
+      <div id="s3-cap-c" class="lab" style="color:#6f5b58">what the encoder reads — absolute coordinates in [−1, 1]</div>
+      <div id="s3-cap-s" class="lab" style="color:#d62828">what it must predict</div>
+    </div>
+
+    <div id="s3-fig" class="col clip" data-start="5.8" data-duration="8.4" data-track-index="3">
+      <div class="s3-in"><div class="fig">one frame of displacement: σ ≈ 4 × 10⁻³</div></div>
+    </div>
+    <div id="s3-disp" class="col clip" data-start="7.8" data-duration="6.4" data-track-index="4">
+      <div class="s3-in"><div class="disp sm">Under <span class="red">1 %</span> of the magnitude<br />of the tensor carrying it.</div></div>
+    </div>
+    <div id="s3-why" class="col clip" data-hold data-start="9.6" data-duration="4.6" data-track-index="5">
+      <div class="s3-in"><div class="body dim">So the encoder spends its capacity on <em>where</em> the point is, not on how it moved.</div></div>
+    </div>
+
+    <div id="s3-rows" class="clip" data-start="15.0" data-duration="11.0" data-track-index="6">
+      <div class="s3-row" id="s3-rowA"><span class="k">k = 1</span><span class="v">ours 0.0093</span><span class="v">static 0.0093</span></div>
+      <div class="s3-row" id="s3-rowB"><span class="k">k = 2</span><span class="v">ours 0.0165</span><span class="v">static 0.0165</span></div>
+      <div class="lab" id="s3-rowC" style="margin-top:14px">chamfer distance, held-out windows</div>
+    </div>
+    <div id="s3-verdict" class="col clip" data-start="18.4" data-duration="7.6" data-track-index="7">
+      <div class="s3-in"><div class="disp sm">It scored the static baseline<br />to the <span class="red">fourth decimal</span>.</div></div>
+    </div>
+    <div id="s3-flat" class="col clip" data-hold data-start="20.4" data-duration="5.6" data-track-index="8">
+      <div class="s3-in"><div class="body dim">Flat in k. A capacity limit worsens with horizon. This was the input, not the model.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s3-lab .s3-in", 0); e("#s3-q .s3-in", 0.1);
+
+    // The carrier grows first and the signal lands on its end, so the viewer
+    // watches the ratio happen instead of being shown a finished picture.
+    tl.fromTo("#s3-carrier", { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power2.inOut" }, 2.6);
+    tl.fromTo("#s3-cap-c", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 3.1);
+    tl.fromTo("#s3-signal", { scaleY: 0, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 0.4, ease: "power3.out" }, 3.6);
+    tl.fromTo("#s3-cap-s", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 3.9);
+
+    e("#s3-fig .s3-in", 5.8); e("#s3-disp .s3-in", 7.8); e("#s3-why .s3-in", 9.6);
+
+    // The first movement leaves before the second arrives: two ideas, never
+    // on screen together.
+    ["#s3-bars", "#s3-fig .s3-in", "#s3-disp .s3-in", "#s3-why .s3-in"].forEach(s =>
+      tl.to(s, { opacity: 0, duration: 0.33, ease: "power1.in" }, 13.9));
+
+    e("#s3-rowA", 15.0); e("#s3-rowB", 15.45); e("#s3-rowC", 15.9);
+    e("#s3-verdict .s3-in", 18.4); e("#s3-flat .s3-in", 20.4);
+
+    window.__timelines["s3"] = tl;
+  </script>
+</template>

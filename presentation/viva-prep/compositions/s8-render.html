@@ -1,0 +1,80 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s8-lab { top: 128px; } #s8-q { top: 166px; }
+    /* One PSNR axis with three marks on it. The gap between static and
+       reconstruction is the headroom; where ours lands on that gap is the
+       whole answer, so it is one scale and not three bars. */
+    #s8-scale { position: absolute; left: 120px; top: 380px; width: 1400px; height: 190px; z-index: 20; }
+    #s8-track { position: absolute; left: 0; top: 56px; width: 1400px; height: 4px; background: #e3dad8; transform-origin: left center; }
+    #s8-fill  { position: absolute; left: 0; top: 56px; width: 115px; height: 4px; background: #d62828; transform-origin: left center; }
+    .s8-m { position: absolute; top: 40px; width: 3px; height: 36px; background: #6f5b58; }
+    .s8-t { position: absolute; top: -14px; font-family: var(--mono); font-size: 28px; color: #6f5b58; }
+    .s8-t.o { color: #d62828; } .s8-m.o { background: #d62828; width: 4px; height: 50px; top: 33px; }
+    #s8-gap { position: absolute; left: 0; top: 150px; }
+    #s8-head { top: 646px; width: 1300px; }
+    #s8-stats { position: absolute; left: 120px; top: 806px; display: flex; gap: 86px; z-index: 20; }
+    .s8-s .v { font-weight: 600; font-size: 66px; color: #2a1412; letter-spacing: -.03em; }
+    .s8-s .v.red { color: #d62828; } .s8-s .l { margin-top: 6px; }
+    #s8-hon { top: 962px; width: 1680px; }
+  </style>
+
+  <div id="root" data-composition-id="s8" data-width="1920" data-height="1080">
+    <div id="s8-lab" class="col clip" data-start="0" data-duration="24" data-track-index="0">
+      <div class="s8-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s8-q" class="qblock clip" data-start="0.1" data-duration="23.9" data-track-index="1">
+      <div class="s8-in"><div class="q">“You trained it against the reconstruction’s own output. What have you actually learned?”</div></div>
+    </div>
+
+    <div id="s8-scale" class="clip" data-start="4.0" data-duration="20.0" data-track-index="2">
+      <div id="s8-track"></div>
+      <div id="s8-fill"></div>
+      <div class="s8-m" id="s8-m-st" style="left:0"></div>
+      <div class="s8-t" id="s8-t-st" style="left:0">static 23.30 dB</div>
+      <div class="s8-m o" id="s8-m-ou" style="left:115px"></div>
+      <div class="s8-t o" id="s8-t-ou" style="left:92px;top:94px">ours 23.60</div>
+      <div class="s8-m" id="s8-m-re" style="left:1397px"></div>
+      <div class="s8-t" id="s8-t-re" style="left:980px;width:420px;text-align:right">reconstruction 27.26 dB</div>
+      <div id="s8-gap" class="lab" style="color:#6f5b58">3.96 dB of headroom between doing nothing and reconstructing afterwards</div>
+    </div>
+
+    <div id="s8-head" class="col clip" data-start="8.6" data-duration="15.4" data-track-index="3">
+      <div class="s8-in"><div class="disp sm">We rendered the prediction<br />and compared it to the <span class="red">real</span> frame.</div></div>
+    </div>
+    <div id="s8-stats" class="clip" data-hold data-start="12.4" data-duration="11.6" data-track-index="4">
+      <div class="s8-s" id="s8-s1"><div class="v red">7.7 %</div><div class="l lab">of the headroom, full frame</div></div>
+      <div class="s8-s" id="s8-s2"><div class="v">11.6 %</div><div class="l lab">inside the tissue mask</div></div>
+      <div class="s8-s" id="s8-s3"><div class="v">9 / 10</div><div class="l lab">recordings, p = 0.004</div></div>
+    </div>
+    <div id="s8-hon" class="col clip" data-hold data-start="17.0" data-duration="7.0" data-track-index="5">
+      <div class="s8-in"><div class="body">It survives rendering, which the target cannot explain — and most of the headroom is not recovered. <em>Both halves are the finding.</em></div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s8-lab .s8-in", 0); e("#s8-q .s8-in", 0.1);
+
+    // The axis is laid down, its two ends named, and only then does the red
+    // fill travel the 7.7 % of it that we actually recovered.
+    tl.fromTo("#s8-track", { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "power2.inOut" }, 4.0);
+    tl.fromTo("#s8-m-st", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 4.6);
+    tl.fromTo("#s8-t-st", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 4.7);
+    tl.fromTo("#s8-m-re", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 5.0);
+    tl.fromTo("#s8-t-re", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 5.1);
+    tl.fromTo("#s8-gap", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 5.6);
+    tl.fromTo("#s8-fill", { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: "power2.out" }, 6.6);
+    tl.fromTo("#s8-m-ou", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 7.2);
+    tl.fromTo("#s8-t-ou", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 7.3);
+
+    e("#s8-head .s8-in", 8.6);
+    ["#s8-s1", "#s8-s2", "#s8-s3"].forEach((s, i) =>
+      tl.fromTo(s, { opacity: 0, scale: 0.94 },
+        { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 12.4 + i * 0.2));
+    e("#s8-hon .s8-in", 17.0);
+    window.__timelines["s8"] = tl;
+  </script>
+</template>

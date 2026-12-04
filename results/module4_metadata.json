@@ -1,0 +1,487 @@
+{
+  "videos": [
+    {
+      "video_id": 0,
+      "workspace": "workspace_v2",
+      "frames": 219,
+      "total_windows": 558,
+      "train": 447,
+      "val": 111,
+      "train_ps_counts": {
+        "1": 150,
+        "2": 149,
+        "3": 148
+      },
+      "val_ps_counts": {
+        "1": 37,
+        "2": 37,
+        "3": 37
+      },
+      "split_frame_pred1": 182,
+      "mean_disp_raw": 0.0008025344577617943,
+      "psnr": "30.71dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": 89.62509893055768,
+        "2": 85.76254286419605,
+        "3": 80.72777548358688
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 89.49333422311726,
+        "2": 85.79730725639642,
+        "3": 80.73266021829495
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 85.34947999097648,
+        "7": 85.33084263314304,
+        "9": 85.35623958404801,
+        "11": 85.40420518877009,
+        "15": 85.50936410748189,
+        "19": 85.75345520430851,
+        "25": 86.15642477926717
+      },
+      "disp_norm_factor": 3.6277991333704733
+    },
+    {
+      "video_id": 1,
+      "workspace": "workspace_video2",
+      "frames": 219,
+      "total_windows": 558,
+      "train": 447,
+      "val": 111,
+      "train_ps_counts": {
+        "1": 150,
+        "2": 149,
+        "3": 148
+      },
+      "val_ps_counts": {
+        "1": 37,
+        "2": 37,
+        "3": 37
+      },
+      "split_frame_pred1": 182,
+      "mean_disp_raw": 0.002474510110914707,
+      "psnr": "29.25dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -14.319091936997575,
+        "2": -20.78349956778213,
+        "3": -23.100994510963357
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 37.20949019884178,
+        "2": 18.42791736709967,
+        "3": 6.288519604562897
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 20.640204649396946,
+        "7": 37.39585170948971,
+        "9": 46.31465435150029,
+        "11": 56.549262768455016,
+        "15": 65.2252674172205,
+        "19": 69.07131130397697,
+        "25": 74.0464201734556
+      },
+      "disp_norm_factor": 1.176569777398066
+    },
+    {
+      "video_id": 2,
+      "workspace": "workspace_video3",
+      "frames": 219,
+      "total_windows": 558,
+      "train": 447,
+      "val": 111,
+      "train_ps_counts": {
+        "1": 150,
+        "2": 149,
+        "3": 148
+      },
+      "val_ps_counts": {
+        "1": 37,
+        "2": 37,
+        "3": 37
+      },
+      "split_frame_pred1": 182,
+      "mean_disp_raw": 0.0030988624785095453,
+      "psnr": "28.35dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -10.217938963143023,
+        "2": -27.22527363259251,
+        "3": -35.77786056269232
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 42.97782136285857,
+        "2": 21.014844658928432,
+        "3": 0.5067111693884849
+      },
+      "smooth_window": 7,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 5.52544265889432,
+        "7": 21.499464701363824,
+        "9": 32.825473106846225,
+        "11": 41.9259380282644,
+        "15": 55.649961401005406,
+        "19": 62.38864867721338,
+        "25": 68.59113770214195
+      },
+      "disp_norm_factor": 0.9395169455110792
+    },
+    {
+      "video_id": 3,
+      "workspace": "workspace_video4",
+      "frames": 300,
+      "total_windows": 801,
+      "train": 642,
+      "val": 159,
+      "train_ps_counts": {
+        "1": 215,
+        "2": 214,
+        "3": 213
+      },
+      "val_ps_counts": {
+        "1": 53,
+        "2": 53,
+        "3": 53
+      },
+      "split_frame_pred1": 247,
+      "mean_disp_raw": 0.001445070724003017,
+      "psnr": "25.25dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -19.129334392174513,
+        "2": -40.067102262353714,
+        "3": -53.73416023143598
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 42.39674868345995,
+        "2": 23.28826084352404,
+        "3": 7.105074628045847
+      },
+      "smooth_window": 7,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 0.2147039454631686,
+        "7": 24.25679341087867,
+        "9": 38.090840844765445,
+        "11": 45.29352134509994,
+        "15": 57.41656020050715,
+        "19": 66.17609481653663,
+        "25": 73.02891140523033
+      },
+      "disp_norm_factor": 2.0147344777030454
+    },
+    {
+      "video_id": 4,
+      "workspace": "workspace_video5",
+      "frames": 228,
+      "total_windows": 585,
+      "train": 469,
+      "val": 116,
+      "train_ps_counts": {
+        "1": 157,
+        "2": 156,
+        "3": 156
+      },
+      "val_ps_counts": {
+        "1": 39,
+        "2": 39,
+        "3": 38
+      },
+      "split_frame_pred1": 189,
+      "mean_disp_raw": 0.005437541287392378,
+      "psnr": "25.03dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -9.037519655268941,
+        "2": -15.559874531816153,
+        "3": -17.332610446952447
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 34.46168800475095,
+        "2": 15.006954780770215,
+        "3": 4.138922845418415
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 17.86840035484141,
+        "7": 34.22395069043794,
+        "9": 46.30601305265784,
+        "11": 53.38655960800856,
+        "15": 64.87788602330824,
+        "19": 70.04230602272891,
+        "25": 75.5111800069666
+      },
+      "disp_norm_factor": 0.5354320374759646
+    },
+    {
+      "video_id": 5,
+      "workspace": "workspace_video6",
+      "frames": 246,
+      "total_windows": 639,
+      "train": 513,
+      "val": 126,
+      "train_ps_counts": {
+        "1": 172,
+        "2": 171,
+        "3": 170
+      },
+      "val_ps_counts": {
+        "1": 42,
+        "2": 42,
+        "3": 42
+      },
+      "split_frame_pred1": 204,
+      "mean_disp_raw": 0.011064784601330757,
+      "psnr": "22.70dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -2.681897842306371,
+        "2": -13.90170208557951,
+        "3": -18.72303304940494
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 44.78042989263033,
+        "2": 23.526096978568532,
+        "3": 6.453405294403937
+      },
+      "smooth_window": 7,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 13.336660040465746,
+        "7": 24.919906566326834,
+        "9": 33.05967017712778,
+        "11": 41.48069162212137,
+        "15": 51.154891257723584,
+        "19": 59.91813904555122,
+        "25": 67.43330869156266
+      },
+      "disp_norm_factor": 0.2631261172511233
+    },
+    {
+      "video_id": 6,
+      "workspace": "workspace_video7",
+      "frames": 269,
+      "total_windows": 708,
+      "train": 567,
+      "val": 141,
+      "train_ps_counts": {
+        "1": 190,
+        "2": 189,
+        "3": 188
+      },
+      "val_ps_counts": {
+        "1": 47,
+        "2": 47,
+        "3": 47
+      },
+      "split_frame_pred1": 222,
+      "mean_disp_raw": 0.003724898211658001,
+      "psnr": "25.87dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -1.2796832628928771,
+        "2": -10.443009325925265,
+        "3": -17.001306625488166
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 38.80682905203659,
+        "2": 19.23723694159048,
+        "3": 4.299175488892486
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 20.78174649623867,
+        "7": 34.67148540130473,
+        "9": 44.19706523170917,
+        "11": 49.71977780155249,
+        "15": 57.919624205210425,
+        "19": 63.35264333900303,
+        "25": 67.01548517788133
+      },
+      "disp_norm_factor": 0.7816143274079597
+    },
+    {
+      "video_id": 7,
+      "workspace": "workspace_video8",
+      "frames": 269,
+      "total_windows": 708,
+      "train": 567,
+      "val": 141,
+      "train_ps_counts": {
+        "1": 190,
+        "2": 189,
+        "3": 188
+      },
+      "val_ps_counts": {
+        "1": 47,
+        "2": 47,
+        "3": 47
+      },
+      "split_frame_pred1": 222,
+      "mean_disp_raw": 0.0023846037220209837,
+      "psnr": "25.63dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -6.077018715784914,
+        "2": -18.288313387141383,
+        "3": -26.59724840299577
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 34.60683547681441,
+        "2": 12.74800560451398,
+        "3": -1.791277192381208
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 15.185110732394008,
+        "7": 31.773673205635873,
+        "9": 41.10050411266612,
+        "11": 47.45885854206932,
+        "15": 56.435018886786935,
+        "19": 61.43910824382045,
+        "25": 66.05826541164903
+      },
+      "disp_norm_factor": 1.2209298272421973
+    },
+    {
+      "video_id": 8,
+      "workspace": "workspace_video9",
+      "frames": 269,
+      "total_windows": 708,
+      "train": 567,
+      "val": 141,
+      "train_ps_counts": {
+        "1": 190,
+        "2": 189,
+        "3": 188
+      },
+      "val_ps_counts": {
+        "1": 47,
+        "2": 47,
+        "3": 47
+      },
+      "split_frame_pred1": 222,
+      "mean_disp_raw": 0.0027240051422268152,
+      "psnr": "25.48dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -8.287807014869372,
+        "2": -18.90991527147459,
+        "3": -25.519521780693417
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 35.15875246356156,
+        "2": 14.240009916331896,
+        "3": -0.9787081673150125
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 16.139302449070264,
+        "7": 32.15180377917064,
+        "9": 41.63868881711342,
+        "11": 47.54211211282882,
+        "15": 56.281921581387735,
+        "19": 61.98715596245054,
+        "25": 65.82854745397343
+      },
+      "disp_norm_factor": 1.068806282791429
+    },
+    {
+      "video_id": 9,
+      "workspace": "workspace_video10",
+      "frames": 269,
+      "total_windows": 708,
+      "train": 567,
+      "val": 141,
+      "train_ps_counts": {
+        "1": 190,
+        "2": 189,
+        "3": 188
+      },
+      "val_ps_counts": {
+        "1": 47,
+        "2": 47,
+        "3": 47
+      },
+      "split_frame_pred1": 222,
+      "mean_disp_raw": 0.0032857421319931746,
+      "psnr": "25.38dB",
+      "const_vel_vs_naive_before_smoothing": {
+        "1": -1.5021755007684798,
+        "2": -11.454022462165884,
+        "3": -19.52634987074335
+      },
+      "const_vel_vs_naive_after_smoothing": {
+        "1": 38.71474535244664,
+        "2": 17.76579164886354,
+        "3": 2.5374989230250073
+      },
+      "smooth_window": 5,
+      "smooth_window_crossed_threshold": true,
+      "smooth_window_all_scores": {
+        "5": 19.6747499138185,
+        "7": 33.915441948926755,
+        "9": 42.65569964545018,
+        "11": 47.6834368999246,
+        "15": 56.718798428051535,
+        "19": 62.40808450737339,
+        "25": 66.40769649935497
+      },
+      "disp_norm_factor": 0.8860810414851594
+    }
+  ],
+  "video_order": [
+    "workspace_v2",
+    "workspace_video2",
+    "workspace_video3",
+    "workspace_video4",
+    "workspace_video5",
+    "workspace_video6",
+    "workspace_video7",
+    "workspace_video8",
+    "workspace_video9",
+    "workspace_video10"
+  ],
+  "n_videos": 10,
+  "n_anchor": 512,
+  "window_size": 32,
+  "pred_steps": [
+    1,
+    2,
+    3
+  ],
+  "val_frac": 0.2,
+  "seed": 42,
+  "smooth_window_candidates": [
+    5,
+    7,
+    9,
+    11,
+    15,
+    19,
+    25
+  ],
+  "smooth_threshold": 15.0,
+  "smooth_polyorder": 2,
+  "global_disp_ref": 0.0029114338103681803,
+  "total_train": 5233,
+  "total_val": 1298,
+  "input_shape": [
+    5233,
+    32,
+    512,
+    3
+  ],
+  "target_shape": [
+    5233,
+    512,
+    3
+  ],
+  "delta_shape": [
+    5233,
+    512,
+    3
+  ],
+  "note": "train_deltas/val_deltas are displacement-equalised (target - last_context_frame) * disp_norm_factor[video]. To recover a physically-scaled delta: divide by disp_norm_factor."
+}

@@ -1,0 +1,62 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s2-lab  { top: 128px; }
+    #s2-q    { top: 166px; }
+    #s2-ans  { top: 338px; }
+    #s2-fig  { top: 540px; }
+    #s2-body { top: 626px; width: 1060px; }
+    /* Three future positions of the same anchor, laid along its real path:
+       up and to the left of the point the root holds at 1500, 880. */
+    #s2-rings { position: absolute; left: 1280px; top: 780px; width: 300px; height: 180px; z-index: 30; }
+    .s2-ring { position: absolute; width: 18px; height: 18px; border-radius: 50%;
+               border: 2px solid #a85a4a; }
+    .s2-k { position: absolute; font-family: var(--mono); font-size: 28px; color: #a85a4a; }
+  </style>
+
+  <div id="root" data-composition-id="s2" data-width="1920" data-height="1080">
+    <div id="s2-lab" class="col clip" data-start="0" data-duration="18" data-track-index="0">
+      <div class="s2-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s2-q" class="qblock clip" data-start="0.1" data-duration="17.9" data-track-index="1">
+      <div class="s2-in"><div class="q">“What exactly does your model output?”</div></div>
+    </div>
+    <div id="s2-ans" class="col clip" data-start="2.4" data-duration="15.6" data-track-index="2">
+      <div class="s2-in"><div class="disp sm">Where this point will be,<br />one to <span class="red">three frames</span> ahead.</div></div>
+    </div>
+
+    <div id="s2-rings" class="clip" data-start="4.8" data-duration="13.2" data-track-index="3">
+      <div class="s2-ring" id="s2-r1" style="left:176px;top:78px"></div>
+      <div class="s2-ring" id="s2-r2" style="left:112px;top:46px"></div>
+      <div class="s2-ring" id="s2-r3" style="left:44px;top:14px"></div>
+      <div class="s2-k" id="s2-k1" style="left:168px;top:36px">k=1</div>
+      <div class="s2-k" id="s2-k2" style="left:104px;top:4px">k=2</div>
+      <div class="s2-k" id="s2-k3" style="left:36px;top:-28px">k=3</div>
+    </div>
+
+    <div id="s2-fig" class="col clip" data-start="7.2" data-duration="10.8" data-track-index="4">
+      <div class="s2-in"><div class="fig">512 anchors <span class="tis">·</span> identity preserved across every frame</div></div>
+    </div>
+    <div id="s2-body" class="col clip" data-hold data-start="9.6" data-duration="8.4" data-track-index="5">
+      <div class="s2-in"><div class="body dim">Identity is why each point can be scored against <em>its own</em> future — Mean Point Error, not Chamfer.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s2-lab .s2-in", 0); e("#s2-q .s2-in", 0.1); e("#s2-ans .s2-in", 2.4);
+    e("#s2-fig .s2-in", 7.2); e("#s2-body .s2-in", 9.6);
+
+    // The three futures arrive in order, each 0.4 s after the last, so the eye
+    // reads a path rather than a constellation.
+    ["#s2-r1", "#s2-r2", "#s2-r3"].forEach((s, i) =>
+      tl.fromTo(s, { scale: 0.3, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.4, ease: "power3.out" }, 4.8 + i * 0.4));
+    ["#s2-k1", "#s2-k2", "#s2-k3"].forEach((s, i) =>
+      tl.fromTo(s, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 5.0 + i * 0.4));
+
+    window.__timelines["s2"] = tl;
+  </script>
+</template>

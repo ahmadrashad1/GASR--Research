@@ -1,0 +1,29 @@
+{
+  "checkpoint": "diffusion_ckpt_best.pth",
+  "epoch": 100,
+  "which": "best",
+  "n_val_windows": 1298,
+  "scope": "full validation set",
+  "final_steps": 20,
+  "final_samples": 4,
+  "target_mode": "cv_residual",
+  "window_size": 32,
+  "data_scale": 285.3523254394531,
+  "passes": {
+    "qt1": true,
+    "qt2": true,
+    "qt3": true,
+    "qt4": true,
+    "qt5": true,
+    "qt6": true
+  },
+  "all_pass": true,
+  "cd": {
+    "ours": 0.013068430297555996,
+    "naive": 0.01622986313076159,
+    "const_velocity": 0.014256042040682157,
+    "single_sample": 0.013605748467543413,
+    "improvement_vs_naive_pct": 19.479109637181782,
+    "improvement_vs_cv_pct": 8.330585303670537
+  }
+}
