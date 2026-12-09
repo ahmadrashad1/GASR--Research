@@ -50,6 +50,7 @@ done
 
 # 2 · what is shown in the room
 take presentation/FYP2_Final_Eval.pdf        2-presentation
+take presentation/FYP2_Final_Eval_Backup.pdf 2-presentation
 take presentation/FYP2_Final_Eval_Deck.html  2-presentation
 take presentation/FYP2_Final_Eval_Deck.pptx  2-presentation
 take presentation/FYP2_Mid_Eval_Deck.pdf     2-presentation
