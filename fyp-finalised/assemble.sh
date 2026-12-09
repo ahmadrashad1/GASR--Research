@@ -36,8 +36,8 @@ mkdir -p "$OUT"
 
 # 0 · the final report, which is what the department receives
 take report/FYP2-FinalReport-S26-017-R-GASR.pdf  0-final-report  "run report/build.sh"
-for f in main.tex preamble.tex frontmatter.tex body1.tex body2.tex body3.tex \
-         body4.tex build.sh; do
+for f in thesis.tex fast-nuces-bs.cls tikz-uml.sty sections ThesisFigs Makefile \
+         build.sh; do
   take "report/$f"                     0-final-report/source
 done
 
@@ -49,12 +49,14 @@ for f in main.tex refs.bib make_tables.py make_figures.py make_pixels.py \
 done
 
 # 2 · what is shown in the room
-take presentation/FYP2_Final_Eval_Deck.pdf   2-presentation
+take presentation/FYP2_Final_Eval.pdf        2-presentation
 take presentation/FYP2_Final_Eval_Deck.html  2-presentation
+take presentation/FYP2_Final_Eval_Deck.pptx  2-presentation
 take presentation/FYP2_Mid_Eval_Deck.pdf     2-presentation
 take presentation/build_final_surgical.py    2-presentation/source
 take presentation/build_surgical.py          2-presentation/source
 take presentation/surgical_theme.py          2-presentation/source
+take presentation/arch_svg.py                2-presentation/source
 
 # 3 · the demonstrator. Opens by double-click, no server, no network.
 take demo/clinical/index.html          3-demonstrator

@@ -93,6 +93,8 @@ paper/lncs/*.aux
 paper/lncs/*.bbl
 paper/lncs/*.blg
 paper/lncs/*.out
+# The Overleaf upload: a copy of main.tex, its inputs and the committed figures.
+paper/lncs/GASR_LNCS_overleaf.zip
 
 # The Springer LNCS author kit, as downloaded. The two files the build actually
 # needs -- llncs.cls and splncs04.bst -- are extracted into paper/lncs/ and are
@@ -117,6 +119,11 @@ presentation/viva-prep/node_modules/
 # assets/endoscope.jpg
 presentation/viva-prep/assets/endoscope.jpg
 
+# The final-evaluation deck as PowerPoint. Its title slide and demonstration slide
+# carry real endoscopic frames, the same rule as the film. It is converted from
+# FYP2_Final_Eval_Deck.html, so it is a build product.
+presentation/FYP2_Final_Eval_Deck.pptx
+
 # The finalisation bundle. Every file in it is a copy: of a tracked source, of a
 # build product, or of patient imagery (3-demonstrator/frames/, the film, the
 # demonstrator's geometry payload). Committing it would duplicate 26 MB the
@@ -133,6 +140,9 @@ fyp-finalised/*
 # the PDF is rebuilt by report/build.sh. The .tex sources ARE tracked.
 report/FYP2-FinalReport-S26-017-R-GASR.pdf
 report/main.pdf
+# thesis.pdf is the same document under the compiler's own name; it embeds the
+# qualitative figure, which is drawn over real endoscopic frames.
+report/thesis.pdf
 report/generated_macros.tex
 report/generated_tables.tex
 report/tab_*.tex
@@ -144,3 +154,9 @@ report/*.blg
 report/*.out
 report/*.toc
 report/*.xdv
+report/*.lof
+report/*.lot
+# Tectonic writes an .aux and runs BibTeX for every \include'd chapter.
+report/sections/*.aux
+report/sections/*.blg
+report/sections/*.bbl

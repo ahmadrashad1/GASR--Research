@@ -5,14 +5,17 @@ same one as the mid-evaluation deck of 26 November.
 
 The theme (CSS, the light recolour, the deck JS) is imported from
 surgical_theme.py, which was lifted verbatim out of build_surgical.py. Neither deck
-owns the design, so the two cannot drift apart; build_surgical.py still produces a
-byte-identical mid-evaluation deck, which is checked before either is committed.
+owns the design, so the two cannot drift apart. build_surgical.py no longer
+reproduces the 26 November deck byte for byte: it imports arch_svg.py, whose
+architecture figure was corrected on 9 December (32-frame window, 6-channel input,
+pre-norm blocks, learned temporal encoding).
 
     python3 build_final_surgical.py           # red on white -- the deck we present
     python3 build_final_surgical.py --dark    # the same deck on black
 
-Sixteen slides on the timing the evaluation guidelines set: objectives, panel
-feedback, work since the mid-evaluation, then results and the demonstration.
+Nineteen slides on the timing the evaluation guidelines set: objectives, panel
+feedback (FYP-1 and the FYP-2 mid-evaluation), the architecture and literature the
+mid-evaluation panel asked for, work since then, results and the demonstration.
 
 Every measured number is in RESULTS below, each traced to the file it came from.
 Nothing is typed twice, so a pipeline re-run is a one-line edit rather than a hunt
@@ -63,6 +66,19 @@ R = dict(
     im_static='23.30', im_head='3.96', im_full='7.7', im_tissue='11.6',
     im_wins='9', im_median='+0.65', im_p='0.004', im_k1='20', im_k3='−0.3',
     tests='215', gates='6',
+    # generated_macros.tex: \ckptEpoch, \baselineEpochs. The learned baselines were
+    # trained for fewer epochs than our model, and the deck says so wherever it ranks.
+    ckpt_epoch='100', baseline_epochs='60', n_baselines='10',
+    # results/module7_comparison.json: PointLSTM [base paper] best_val_mpe 0.0083916
+    # against ours 0.007461, a gain of 11.1%.
+    base_mpe='0.00839', gain_base='11.1',
+    # paper/lncs/GASR_LNCS.pdf: 18 pages, references from page 15, 45 entries.
+    paper_pages='18', paper_body='14', paper_refs='45',
+    # docs/TESTING.md section 8 lists the defects the suite caught.
+    defects='4',
+    # Compute estimates printed in the cell headers: module8_study_c.py and
+    # module10_reviewer_gaps.py (Study B).
+    study_c_hours='2.9', lovo_hours='3',
 )
 
 
@@ -78,8 +94,16 @@ def fig(path, cls='', cap=None):
 
 
 # ── components, worded for this deck ────────────────────────────────
-def slide(cls, body, notes=''):
+# Slides point at each other ("slide 12"). Those numbers are written as [[sid]] and
+# filled in once every slide exists, so inserting a slide cannot leave a stale
+# cross-reference behind. An unresolved [[sid]] stops the build.
+SID = {}
+
+
+def slide(cls, body, notes='', sid=None):
     n = len(slides) + 1
+    if sid:
+        SID[sid] = n
     note = f'\n<!-- SPEAKER NOTE (slide {n}): {notes} -->' if notes else ''
     if '<!--FLOW-->' in body:
         chrome, flow = body.split('<!--FLOW-->', 1)
@@ -148,6 +172,46 @@ def note(text, live=False):
     return f'<div class="note-bar{" live" if live else ""} r" style="--d:.34s">{text}</div>'
 
 
+# ── diagram pieces (inline SVG, in stage pixels) ────────────────────
+def _defs(uid):
+    return (f'<defs><marker id="ah{uid}" viewBox="0 0 10 10" refX="9" refY="5" '
+            f'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+            f'<path class="ahp" d="M0,0 L10,5 L0,10 z"/></marker></defs>')
+
+
+def bx(x, y, w, h, name, lines=(), tag='', key=False, center=False, small=False):
+    """A box: a bold name, an optional module tag, and up to two short lines."""
+    tx, anchor = ((x + w / 2, ' text-anchor="middle"') if center else (x + 22, ''))
+    n = len(lines)
+    block = 19 + (34 + 27 * (n - 1) if n else 0) + 5
+    base = y + (h - block) / 2 + 19
+    nm = (f'<tspan class="tag">{tag}</tspan><tspan dx="12">{e(name)}</tspan>'
+          if tag else e(name))
+    out = [f'<g class="bx{" key" if key else ""}">'
+           f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6"/>'
+           f'<text class="bn{" sm" if small else ""}" x="{tx:.0f}" y="{base:.0f}"{anchor}>'
+           f'{nm}</text>']
+    out += [f'<text class="bd" x="{tx:.0f}" y="{base + 34 + 27 * i:.0f}"{anchor}>{e(l)}</text>'
+            for i, l in enumerate(lines)]
+    return ''.join(out) + '</g>'
+
+
+def ar(d, uid, head=True):
+    return f'<path class="ar" d="{d}"' + (f' marker-end="url(#ah{uid})"' if head else '') + '/>'
+
+
+def lbl(x, y, text):
+    w = len(text) * 10.4 + 24
+    return (f'<rect class="lblbg" x="{x - w / 2:.0f}" y="{y - 15}" width="{w:.0f}" '
+            f'height="30"/><text class="lbl" x="{x}" y="{y + 6}" '
+            f'text-anchor="middle">{e(text)}</text>')
+
+
+def plus(cx, cy, r=20):
+    return (f'<circle class="plus" cx="{cx}" cy="{cy}" r="{r}"/>'
+            f'<path class="plusv" d="M{cx - 9},{cy} H{cx + 9} M{cx},{cy - 9} V{cy + 9}"/>')
+
+
 # A third status colour. The theme ships `ok` (muted) and `part` (red); a deck that
 # scores itself needs "done", "partly" and "not done" to be three different things,
 # and on a projector the word has to carry it as well as the colour.
@@ -184,6 +248,66 @@ EXTRA = f"""
 .twocol{{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:20px;
   align-items:stretch}}
 .three{{align-items:stretch}}
+
+/* Bulleted cards. The slides are read aloud from the notes, so each card holds a few
+   short points in a size the back of the room can read. The marker sits in a
+   hanging indent so a wrapped point stays aligned. */
+.card li{{position:relative;padding-left:26px;margin-bottom:9px;font-size:22px;
+  line-height:1.35;color:var(--fg)}}
+.card li:last-child{{margin-bottom:0}}
+.card li::before{{content:'\u2022';position:absolute;left:3px;top:0;color:var(--blood);
+  font-weight:700}}
+.card.dense li{{font-size:20px;margin-bottom:6px}}
+.slide.score .rl b,.slide.score .rr b,.slide.fb .rl b,.slide.fb .rr b{{font-size:22px;
+  margin-bottom:0}}
+.slide.fb .row{{margin-bottom:14px}}
+
+/* The mid-evaluation panel found the slides hard to read. The theme's smallest labels
+   (13-15px on a 1920 stage) are the ones a projector loses first, so they are raised
+   here rather than in the shared theme, which the mid-evaluation deck still uses. */
+.stat i{{font-size:17px}}
+.obj i{{font-size:16px}}
+.rows-hdr span{{font-size:16px}}
+.card h3{{font-size:17px}}
+.qlab{{font-size:16px}}
+.fig figcaption{{font-size:16px}}
+
+/* Diagrams are inline SVG drawn in theme variables, so they stay sharp on a projector
+   and follow the light/dark recolour with the rest of the deck. */
+.dg .lane{{fill:var(--raised);stroke:var(--line);stroke-width:1.5}}
+.dg .lane.hot{{fill:rgba(214,40,40,.045);stroke:rgba(214,40,40,.45)}}
+.dg .ln{{font-family:var(--mono);font-size:17px;letter-spacing:.14em;fill:var(--blood)}}
+.dg g.bx rect{{fill:var(--slide-bg);stroke:var(--dim);stroke-opacity:.45;stroke-width:1.5}}
+.dg g.bx.key rect{{fill:var(--crimson);stroke:none}}
+.dg g.bx.key text{{fill:#FFFFFF}}
+.dg g.bx.key .tag{{fill:#FFFFFF}}
+.dg .bn{{font-family:var(--sans);font-size:24px;font-weight:600;fill:var(--fg)}}
+.dg .bn.sm{{font-size:22px}}
+.dg .tag{{font-family:var(--mono);font-size:18px;font-weight:500;fill:var(--blood)}}
+.dg .bd{{font-family:var(--sans);font-size:19px;fill:var(--dim)}}
+.dg g.bx.key .bd{{fill:rgba(255,255,255,.86)}}
+.dg .ar{{fill:none;stroke:var(--dim);stroke-width:2.5}}
+.dg .ar.hot{{stroke:var(--blood)}}
+.dg .ahp{{fill:var(--dim)}}
+.dg .ahp.hot{{fill:var(--blood)}}
+.dg .lblbg{{fill:var(--slide-bg)}}
+.dg .lbl{{font-family:var(--mono);font-size:17px;fill:var(--dim)}}
+.dg .plus{{fill:var(--slide-bg);stroke:var(--dim);stroke-width:2}}
+.dg .plusv{{stroke:var(--fg);stroke-width:2.5}}
+.dg-cards{{margin-top:18px}}
+
+/* The literature table: one row per line of work, the last row is ours. */
+.lit{{width:100%;border-collapse:collapse;font-size:20px;line-height:1.3}}
+.lit th{{font-family:var(--mono);font-size:16px;font-weight:500;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--dim);text-align:left;padding:0 14px 10px;
+  border-bottom:2px solid var(--blood)}}
+.lit td{{padding:8px 14px;border-bottom:1px solid var(--line);color:var(--fg);
+  vertical-align:top}}
+.lit td:first-child{{font-weight:600}}
+.lit td.n{{color:var(--dim)}}
+.lit tr.us td{{color:var(--blood);font-weight:600;border-bottom:none;
+  background:rgba(214,40,40,.06)}}
+.lit-foot{{margin-top:8px;font-size:16px;color:var(--dim)}}
 """
 
 
@@ -210,185 +334,355 @@ FAST NUCES Islamabad</div>
 # ════════════════════════════════════════════════════════════════════
 # 2 · goals and objectives
 # ════════════════════════════════════════════════════════════════════
+# The slides carry bullets; the speaker notes carry the script. Every detail cut from
+# a slide is in that slide's note, so nothing a presenter needs is lost.
 slide('goals', head('Goals and objectives', 'What the project set out to do',
-                    lead='Reconstruct a surgical scene in 3D from one laparoscope '
-                         'camera — then anticipate how the tissue deforms next.')
+                    lead='3D surgical scene from one camera — then predict how the '
+                         'tissue moves next.')
       + objs([
           ('Reconstruct', '4D geometry from monocular video', 'ok', 'Complete · M1–M3'),
           ('Learn deformation', 'Self-supervised, no labels', 'ok', 'Complete · M4–M5'),
           ('Predict ahead', '1–3 frames, with confidence', 'ok', 'Complete · M6'),
-          ('Evaluate', 'Against baselines and literature', 'ok', 'Complete · M7–M8'),
+          ('Evaluate', 'Against baselines and literature', 'warn',
+           'M7 complete · M8 in part'),
       ])
       + """<div class="qblock r" style="--d:.3s"><span class="qlab">Research question</span>
-<p>Can future tissue geometry be predicted from ordinary surgical video — and can the
-system say <em>how much to trust</em> each prediction?</p></div>""",
-      'One minute. The goal, the four stages, the question. Do not drift into method — '
-      'the next slide scores us against what we promised, and that is where the '
-      'substance is.')
+<p>Can we predict future tissue shape from ordinary surgical video — and say
+<em>how much to trust</em> each prediction?</p></div>""",
+      'One minute. Say: we rebuild the surgical scene in 3D from a single laparoscope '
+      'camera, learn how the tissue deforms with no clinical labels, and predict its '
+      'shape one to three frames ahead with a confidence for every prediction. '
+      'Reconstruction is Modules 1 to 3, learning 4 and 5, prediction 6, evaluation 7 '
+      'and 8, Module 8 only in part. Do not drift into method: the next slide scores '
+      'us against what we promised.')
 
 # ════════════════════════════════════════════════════════════════════
 # 3 · the five FYP-1 objectives, scored
 # ════════════════════════════════════════════════════════════════════
 slide('score', head('Scope and completeness',
-                    'The five objectives we set in FYP-1, scored honestly')
+                    'The five objectives we set in FYP-1')
       + rows([
-          ('done', 'A complete preprocessing pipeline',
-           'Frame quality control, Depth Anything V2, HSV tool segmentation',
-           'Met', 'Module 1, across all ten recordings'),
-          ('part', '4D Gaussian Splatting at state of the art',
-           'Across ten videos, monocular, no clinical labels',
-           f'Partly — {R["recon_mean"]} dB mean, {R["recon_best"]} dB best',
-           f'We promised state of the art. Published methods report '
-           f'{R["pub_lo"]}–{R["pub_hi"]} dB. We are not.'),
-          ('done', 'A time-consistent 4D trajectory',
-           'Tissue particles tracked across every frame',
-           f'Met — {R["anchors"]} anchors, identity preserved',
-           'This is what makes prediction possible at all'),
-          ('done', 'A self-supervised dataset of about 7,000 windows',
-           'Farthest-point sampling, sliding windows, multi-step targets',
-           f'Met — {R["train_windows"]} training, {R["val_windows"]} held out',
-           'Temporally split within each recording'),
-          ('done', 'A diffusion model that beats the no-motion baseline',
-           'Quantitatively, against a naive forecast',
-           f'Exceeded — first of {R["n_methods"]} methods',
-           f'{R["gain_static"]}% better than assuming nothing moves, and every '
-           f'comparison survives correction for multiple testing'),
+          ('done', 'Preprocessing pipeline', '', 'Met', ''),
+          ('part', '4D reconstruction at state of the art', '',
+           f'Partly — {R["recon_mean"]} dB (published: {R["pub_lo"]}–{R["pub_hi"]} dB)',
+           ''),
+          ('done', 'Time-consistent 4D trajectory', '',
+           f'Met — {R["anchors"]} points tracked', ''),
+          ('done', 'Self-supervised dataset, about 7,000 windows', '',
+           f'Met — {R["train_windows"]} train · {R["val_windows"]} held out', ''),
+          ('done', 'Beat the no-motion baseline', '',
+           f'Exceeded — 1st of {R["n_methods"]}, +{R["gain_static"]}%', ''),
       ], 'The objective we set', 'What we delivered')
-      + verdict('Objective 2 is the one we did not meet, and we would rather be the '
-                'ones who say so. Reconstruction was never the contribution — it is a '
-                'faithful application of EndoGaussian. The objective it actually '
-                'serves is <em>fidelity sufficient to predict from</em>, and slide 11 '
-                'measures that directly.'),
-      'The slide to be straight about. Four of five met. Objective two said "state of '
-      'the art" and we are not. Say it before they read it. Then say what '
-      'reconstruction is actually for in this project, and promise them the '
-      'measurement on slide 11.')
+      + verdict('Four of five met. Reconstruction is below state of the art — '
+                '<em>slide [[recon]]</em>.'),
+      'One minute. Say the miss first. Objective two promised state of the art: '
+      f'published methods report {R["pub_lo"]}–{R["pub_hi"]} dB, we reach '
+      f'{R["recon_mean"]} dB on average and {R["recon_best"]} dB at best. '
+      'Reconstruction is a faithful application of EndoGaussian, not the contribution; '
+      'what it must deliver is fidelity good enough to predict from, and slide [[imsp]] '
+      'measures that. If asked: preprocessing is frame quality control, Depth Anything '
+      f'V2 and HSV tool masks on all ten recordings; the trajectory keeps each of '
+      f'{R["anchors"]} tissue points identified across every frame; the dataset is split '
+      'in time within each recording; every comparison against our model survives '
+      'correction for multiple testing.')
 
 # ════════════════════════════════════════════════════════════════════
-# 4 · panel feedback  (TEMPLATE — fill before presenting)
+# 4 · faculty feedback from the FYP-1 final evaluation
+#   The four items are the faculty feedback on record from FYP-1, answered at the
+#   mid-evaluation as "implemented"; this slide reports what each produced.
 # ════════════════════════════════════════════════════════════════════
-slide('fb', head('Addressing feedback',
-                 'Feedback from the mid-evaluation, and what we did')
-      + note('<em>HALF-FILLED</em> — the right column is real and already evidenced. '
-             'Replace each <b>[ … ]</b> on the left with the panel’s own words, '
-             'reorder to match what they actually raised, then delete this bar.',
-             live=True)
+slide('fb', head('Addressing feedback · FYP-1 final',
+                 'Earlier feedback, from the FYP-1 final')
       + rows([
-          ('done', '[ the panel’s words on the predictor losing to '
-                   'constant velocity ]', 'Mid-evaluation, 8 October',
-           'Found the cause and retrained: 1st of 11 at MPE 0.00746',
-           'Input was absolute coordinates — displacement was under 1% of it. '
-           'Slide 9; results/module7_comparison.json'),
-          ('done', '[ the panel’s words on the scope being only the '
-                   'diffusion model ]', 'Mid-evaluation, 8 October',
-           'All nine modules now run and are reported',
-           'Modules 7, 8, 9 and 10 ran after the mid-evaluation. '
-           'Slides 6–12; paper §3'),
-          ('done', '[ the panel’s words on evidence / evaluation ]',
-           'Mid-evaluation, 8 October',
-           'Image-space test, and a documented suite of 215 cases',
-           'Prediction survives rendering: +0.65 dB in the tissue mask, 9/10 '
-           'recordings, p = 0.004. Slide 11; docs/TESTING.md'),
-      ], 'What the panel said', 'What we did about it'),
-      'One to two minutes. Say each comment back in their words, say what changed, '
-      'point at the slide that evidences it. Do not be defensive about any of them. '
-      'If the panel raised something not listed here, add it — an unanswered comment '
-      'costs more than an awkward one.')
+          ('done', 'Implement a base paper', '',
+           f'Done — PointRNN, beaten by {R["gain_base"]}%', ''),
+          ('done', 'Implement state-of-the-art methods', '',
+           f'Done — {R["n_methods"]} methods, paired tests', ''),
+          ('part', 'Tuning and optimisation analysis', '',
+           'Partly — 2 of 4 studies run', ''),
+          ('done', 'Write an IEEE or Springer paper', '',
+           f'Done — Springer LNCS, {R["paper_pages"]} pages', ''),
+      ], 'What the faculty asked for', 'What we did'),
+      'One to two minutes. Say each item back as it was given, then what it produced. '
+      f'Base paper: PointRNN by Fan and Yang, run as PointLSTM, MPE {R["base_mpe"]} '
+      f'against our {R["ours_mpe"]}; Luo and Hu, CVPR 2021, is the diffusion formulation '
+      'our model builds on. Methods: five classical, five learned and ours, with paired '
+      f'tests across ten recordings; the learned baselines trained {R["baseline_epochs"]} '
+      f'epochs, ours {R["ckpt_epoch"]}. Tuning: Module 8 Studies A, inference cost, and '
+      f'B, context length, are in the paper; C, optimiser sensitivity, '
+      f'{R["study_c_hours"]} hours of compute, and D, optional ablations, were not run '
+      f'— say so before they ask. Paper: {R["paper_refs"]} references, every number '
+      'generated from the result files, ready but not yet submitted. Keep this slide '
+      'short; the mid-evaluation feedback on the next slide is the one the panel will '
+      'check.')
+
+# ════════════════════════════════════════════════════════════════════
+# 5 · faculty feedback from the FYP-2 mid-evaluation (score 30.3 / 40)
+#   Panel comments, as sent: the slides were poor and the text unreadable; the
+#   architecture and module-wise diagrams were missing or unreadable, so present a
+#   complete architecture integrating all modules and the overall pipeline; deepen
+#   the literature review and analysis; evaluate the results against SOTA.
+# ════════════════════════════════════════════════════════════════════
+slide('fb', head('Addressing feedback · FYP-2 mid evaluation',
+                 'Feedback from the mid evaluation, and what we changed')
+      + rows([
+          ('done', 'Slides hard to read; prepare more thoroughly', '',
+           'Rebuilt — short points, larger type, every diagram redrawn', ''),
+          ('done', 'One complete architecture, all modules, one pipeline', '',
+           'Done — slides [[arch]] and [[model]]', ''),
+          ('done', 'Deeper literature review and analysis', '',
+           'Done — slide [[lit]]; analysis in slides [[root]]–[[imsp]]', ''),
+          ('done', 'Evaluate against SOTA — prediction', '',
+           f'Done — {R["n_methods"]} methods, incl. the base paper (slide [[cmp]])', ''),
+          ('part', 'Evaluate against SOTA — reconstruction', '',
+           'Partly — against published results; EndoNeRF run set up', ''),
+      ], 'What the panel asked for', 'What we did'),
+      'One minute. This is the feedback from the previous evaluation, so it is the '
+      'slide the panel checks first. Say each comment back plainly, then point to where '
+      'it is answered. Readability: every slide is now a few short points in large '
+      'type, and every diagram was redrawn for this deck. Architecture: the next two '
+      'slides show the whole pipeline, all ten modules, and the inside of the '
+      'prediction model. Literature: one table placing the work against six lines of '
+      'research; the analysis is the four result slides. SOTA: for prediction, eleven '
+      'methods under one protocol, including PointRNN, the base paper, with paired '
+      'tests. For reconstruction, say it straight: the comparison is with published '
+      'EndoNeRF-benchmark numbers, and the like-for-like run on EndoNeRF is set up as '
+      'Module 10 Study C but not yet run.')
+
+# ════════════════════════════════════════════════════════════════════
+# 6 · the complete architecture: every module, one pipeline
+#   Module list: README.md and the notebook headings. M10 is module10_reviewer_gaps.py:
+#   Study A (image space) has run; B (leave-one-video-out) and C (EndoNeRF) are set up.
+# ════════════════════════════════════════════════════════════════════
+_A = 'a'
+ARCH = ''.join([
+    f'<svg class="archsvg dg" viewBox="0 0 1656 680" role="img" '
+    f'aria-label="The complete pipeline: ten modules in three stages">', _defs(_A),
+    *[f'<rect class="lane{" hot" if hot else ""}" x="1" y="{y + 1}" width="1654" '
+      f'height="194" rx="10"/><text class="ln" x="1632" y="{y + 34}" '
+      f'text-anchor="end">{lab}</text>'
+      for y, lab, hot in (
+          (0, '1 · RECONSTRUCT — WHAT ALREADY HAPPENED', False),
+          (240, '2 · LEARN AND PREDICT — WHAT HAPPENS NEXT  (OUR CONTRIBUTION)', True),
+          (480, '3 · EVALUATE AND DELIVER', False))],
+    bx(24, 52, 250, 126, 'Endoscope video', ['one camera,', 'no depth sensor'], key=True),
+    bx(334, 52, 380, 126, 'Preprocessing', ['frames, tool masks,', 'monocular depth'],
+       tag='M1'),
+    bx(774, 52, 380, 126, '4D reconstruction',
+       ['deformable Gaussian', 'splatting, per video'], tag='M2'),
+    bx(1214, 52, 418, 126, 'Trajectory extraction',
+       ['every tissue point keeps', 'its identity over time'], tag='M3'),
+    bx(24, 292, 360, 126, 'Training dataset',
+       [f'{R["anchors"]} points, 32-frame', 'windows, no labels'], tag='M4'),
+    bx(440, 292, 360, 126, 'Diffusion predictor',
+       [f'{R["our_params"]} parameters,', f'trained for {R["ckpt_epoch"]} epochs'],
+       tag='M5'),
+    bx(856, 292, 360, 126, 'Inference', ['1–3 frames ahead,',
+                                          f'{R["hypotheses"]} sampled futures'], tag='M6'),
+    bx(1272, 292, 360, 126, 'Future tissue shape',
+       ['where each point goes,', 'and how sure we are'], key=True),
+    bx(24, 532, 372, 126, 'Comparison', [f'{R["n_methods"]} methods, one protocol,',
+                                         'paired tests'], tag='M7'),
+    bx(436, 532, 372, 126, 'Tuning studies', ['inference cost,', 'context length'],
+       tag='M8'),
+    bx(848, 532, 372, 126, 'Demo export', ['offline demonstrator',
+                                           '+ live inference server'], tag='M9'),
+    bx(1260, 532, 372, 126, 'Extra tests', ['image-space test done;',
+                                            'LOVO, EndoNeRF set up'], tag='M10'),
+    *[ar(f'M{a},115 H{b}', _A) for a, b in ((274, 334), (714, 774), (1154, 1214))],
+    *[ar(f'M{a},355 H{b}', _A) for a, b in ((384, 440), (800, 856), (1216, 1272))],
+    ar('M1423,178 V218 H204 V292', _A), lbl(814, 218, 'tracked 3D trajectory'),
+    ar('M1036,418 V458', _A, head=False), ar('M210,458 H1300', _A, head=False),
+    *[ar(f'M{x},458 V532', _A) for x in (210, 622, 1034, 1300)],
+    lbl(416, 458, 'predictions + trained model'),
+    '</svg>'])
+
+slide('arch', head('System architecture',
+                   'The complete pipeline: ten modules, one system')
+      + f'<div class="archwrap r" style="--d:.16s">{ARCH}</div>',
+      'One minute. This answers the panel directly: one diagram, every module, how '
+      'they connect. Read it as three stages. Stage one reconstructs what already '
+      'happened: video in, Module 1 extracts frames, masks the instruments and '
+      'estimates depth from one camera; Module 2 builds a deformable 4D Gaussian '
+      'reconstruction; Module 3 reads out a trajectory in which every piece of tissue '
+      'keeps its identity across frames, which is what makes prediction possible. '
+      f'Stage two is our contribution: Module 4 turns that trajectory into training '
+      f'windows of {R["anchors"]} points and 32 frames, with no labels; Module 5 trains '
+      f'the diffusion predictor; Module 6 runs it to predict one to three frames ahead '
+      f'with {R["hypotheses"]} sampled futures. Stage three evaluates and delivers: '
+      'Module 7 compares eleven methods, Module 8 runs the tuning studies, Module 9 '
+      'exports the demonstrator and the live server, and Module 10 holds the extra '
+      'tests: the image-space test has run; leave-one-video-out and EndoNeRF are set '
+      'up.', sid='arch')
+
+# ════════════════════════════════════════════════════════════════════
+# 7 · inside the predictor (Modules 5 and 6)
+#   From module5_diffusion.py ConditionalDenoiser and the checkpoint's arch_cfg:
+#   W = 32, CTX_MODE rel6 (motion relative to the latest frame + its position),
+#   3 transformer layers, 8 heads, latent 512; horizon embedded into BOTH branches;
+#   two cross-attentions; a 3-layer output MLP; TARGET_MODE cv_residual.
+#   paper/figures/architecture.png still draws the superseded 4-frame model, so it
+#   is deliberately not used here.
+# ════════════════════════════════════════════════════════════════════
+_M = 'm'
+MODEL = ''.join([
+    f'<svg class="archsvg dg" viewBox="0 0 1656 510" role="img" '
+    f'aria-label="One forward pass of the prediction model">', _defs(_M),
+    '<text class="ln" x="0" y="30">CONTEXT — WHAT HAS ALREADY HAPPENED</text>',
+    '<text class="ln" x="0" y="304">CANDIDATE — THE GUESS BEING CLEANED UP</text>',
+    bx(0, 48, 290, 114, 'Past 32 frames', [f'{R["anchors"]} points, each as',
+                                           'motion + position'], key=True),
+    bx(340, 48, 210, 114, 'Point encoder', ['shared MLP']),
+    bx(600, 48, 240, 114, 'Transformer', ['3 layers, across', 'the 32 frames']),
+    plus(890, 105),
+    bx(0, 318, 290, 114, 'Noisy guess', ['of the next motion,',
+                                         f'for {R["anchors"]} points'], key=True),
+    bx(340, 318, 210, 114, 'Point encoder', ['shared MLP']),
+    plus(890, 375),
+    bx(815, 198, 150, 84, 'Horizon k', ['1, 2 or 3'], center=True),
+    bx(790, 452, 200, 52, 'Diffusion step', [], center=True, small=True),
+    bx(960, 48, 230, 384, 'Cross-attention', ['context ↔ guess,', 'both directions'],
+       center=True, small=True),
+    bx(1240, 185, 180, 110, 'Decoder', ['3-layer MLP'], center=True),
+    bx(1470, 185, 186, 110, 'Prediction', ['denoised motion,',
+                                           f'{R["anchors"]} points'], key=True,
+       center=True),
+    *[ar(f'M{a},105 H{b}', _M) for a, b in ((290, 340), (550, 600), (840, 868),
+                                             (910, 960))],
+    *[ar(f'M{a},375 H{b}', _M) for a, b in ((290, 340), (550, 868), (910, 960))],
+    ar('M890,198 V127', _M), ar('M890,282 V353', _M), ar('M890,452 V397', _M),
+    ar('M1190,240 H1240', _M), ar('M1420,240 H1470', _M),
+    '</svg>'])
+
+slide('arch', head('Module-wise design · Modules 5 and 6',
+                   'Inside the prediction model')
+      + f'<div class="archwrap r" style="--d:.16s">{MODEL}</div>'
+      + '<div class="twocol dg-cards r" style="--d:.3s">'
+      + card('TRAINING · MODULE 5', [
+          'Learns to remove noise from real tissue motion',
+          'Target: what constant velocity gets wrong',
+          f'{R["ckpt_epoch"]} epochs · {R["our_params"]} parameters'], dense=True)
+      + card('PREDICTING · MODULE 6', [
+          'Start from pure noise: 20 denoising steps',
+          'Add the constant-velocity estimate back',
+          f'{R["hypotheses"]} sampled futures: spread = confidence'], tone='tissue',
+          dense=True)
+      + '</div>',
+      'One minute. The top row is what the model sees: the last 32 frames of 512 tissue '
+      'points. Each point is given as its motion relative to the latest frame plus its '
+      'position; that input choice is the fix on slide [[root]]. A shared point encoder, '
+      'then a 3-layer transformer that looks across the 32 frames, one point at a time. '
+      'The bottom row is the guess being refined: a noisy version of the next motion. '
+      'The horizon, one, two or three frames ahead, is added to both rows, and the '
+      'diffusion step to the guess. Cross-attention lets the history and the guess '
+      'inform each other, and a small decoder outputs the cleaned-up motion. Training: '
+      'the model learns to remove noise from real motion, and its target is only what '
+      'constant velocity gets wrong, so even a model that learned nothing would fall '
+      'back to constant velocity. Predicting: start from noise, twenty denoising steps, '
+      f'add the constant-velocity estimate back; repeat {R["hypotheses"]} times and the '
+      'spread between the answers is the confidence.', sid='model')
+
+# ════════════════════════════════════════════════════════════════════
+# 8 · literature review: where the work sits
+#   paper/main.tex, Related Work and Positioning, and its Table (tab:positioning).
+# ════════════════════════════════════════════════════════════════════
+LIT = [
+    ('Surgical 4D reconstruction', 'EndoNeRF · LerPlane · EndoGaussian · Deform3DGS',
+     'No — past only', '3D geometry', 'None', '—'),
+    ('Surgical video anticipation', 'Gao et al. 2021 · SurgVista 2026',
+     'Yes', '2D pixels', 'Instrument actions', 'No'),
+    ('Point cloud forecasting', 'PointRNN · MoNet · PCPNet',
+     'Yes', '3D, rigid outdoor scenes', 'None', 'No'),
+    ('Medical point cloud diffusion', 'Xie et al. 2025',
+     'No — present only', '3D points', 'Patient-specific', 'No'),
+    ('Gaussian motion forecasting*', 'SurgGMF 2026',
+     'Yes', 'Rendered images', 'Teacher model', 'No'),
+    ('Tool-driven forecasting*', 'Observation-referenced, 2026',
+     'Yes', '3D tissue geometry', 'Planned tool path', 'No'),
+]
+_lit_rows = ''.join(
+    '<tr>' + ''.join(f'<td{" class=\"n\"" if c in ("No", "—") or c.startswith("No —") else ""}>'
+                     f'{e(c)}</td>' for c in row) + '</tr>' for row in LIT)
+_lit_rows += ('<tr class="us"><td>This work</td><td>—</td><td>Yes</td>'
+              '<td>3D tissue geometry</td><td>None</td><td>Yes, measured</td></tr>')
+
+slide('lit arch', head('Literature review', 'Where this work sits in the literature')
+      + '<div class="r" style="--d:.18s"><table class="lit"><thead><tr>'
+        '<th>Line of work</th><th>Representative work</th><th>Predicts the future?</th>'
+        '<th>Output</th><th>Labels needed</th><th>Confidence</th></tr></thead>'
+      + f'<tbody>{_lit_rows}</tbody></table>'
+        '<div class="lit-foot">* concurrent preprints, 2026</div></div>'
+      + verdict('The gap: future 3D tissue shape, from one camera, with no labels — '
+                '<em>and a confidence for each prediction</em>.')
+      + note(f'Built on EndoGaussian (reconstruction) · PointRNN (base paper) · Luo &amp; '
+             f'Hu, CVPR 2021 (diffusion) · {R["paper_refs"]} references in the paper'),
+      'One minute. Six lines of work, each close to ours, each missing something. '
+      'Surgical reconstruction, EndoNeRF to Deform3DGS, rebuilds the past and never '
+      'predicts. Surgical video anticipation predicts the future, but as pixels, and '
+      'it needs the instrument actions as input. Point cloud forecasting, PointRNN and '
+      'its successors, predicts 3D, but for rigid outdoor LiDAR scenes with no point '
+      'identity and no confidence. Medical point cloud diffusion estimates the present '
+      'shape, not the future. Two concurrent 2026 preprints move in our direction: '
+      'SurgGMF forecasts Gaussian motion but is scored on how the image looks and gives '
+      'one answer; tool-driven forecasting predicts geometry but is given the planned '
+      'tool path. Say plainly that we do not claim to be first to forecast in surgery. '
+      'What no one else combines is the last row: future 3D tissue shape, one camera, '
+      'no labels, and a measured confidence. Our base lines: EndoGaussian for '
+      'reconstruction, PointRNN as the prediction baseline, and Luo and Hu’s point '
+      'cloud diffusion as the model family.', sid='lit')
 
 # ════════════════════════════════════════════════════════════════════
 # 5 · what we promised at the mid-evaluation
 # ════════════════════════════════════════════════════════════════════
 slide('score', head('Work since the last evaluation',
-                    'What we promised in November, and what happened')
+                    'What we promised last time, and what happened')
       + rows([
-          ('done', 'Re-run Module 6 at the epoch-100 checkpoint', '',
-           'Done',
-           'Every number on the result slides is epoch 100. Nothing is left at 60.'),
-          ('not', 'Finish the hyperparameter studies — C queued', '',
-           'Not done',
-           'Studies A and B are measured and in the paper. Study C was 2.9 hours of '
-           'compute and we did not run it.'),
-          ('done', 'Evaluate the two implemented corrections', '',
-           'Done — and the diagnosis changed',
-           'Neither correction was the cause. The encoder was being fed absolute '
-           'coordinates. Both are now deployed anyway.'),
-          ('not', 'Move to leave-one-video-out evaluation', '',
-           'Not done',
-           'Written as Module 10 Study B, not run. Selection and reporting still share '
-           'held-out windows, so our figures are mildly optimistic.'),
-          ('done', 'Fold the finished results into the manuscript', '',
-           'Done',
-           '14-page LNCS manuscript, 45 references, every number generated from the '
-           'result files rather than typed.'),
-          ('not', 'Submit, and extend the corpus beyond ten', '',
-           'Not done',
-           'The paper is submission-ready. The corpus is still ten recordings of one '
-           'procedure type.'),
+          ('done', 'Re-run Module 6 at epoch 100', '', 'Done', ''),
+          ('not', 'Finish the tuning studies', '', 'Not done — Study C not run', ''),
+          ('done', 'Test the two planned corrections', '', 'Done — found the real cause', ''),
+          ('not', 'Leave-one-video-out testing', '', 'Not done', ''),
+          ('done', 'Put the results in the paper', '', 'Done', ''),
+          ('not', 'Submit, and add more recordings', '', 'Not yet', ''),
       ], 'What we promised', 'What happened')
-      + note('Three of six. We also did four things we had not promised: an '
-             'image-space evaluation that answers the hardest objection to this work, '
-             'the eleven-method comparison with proper statistics, a documented test '
-             'suite, and the demonstrator you are about to see.'),
-      'Two to four minutes, and the slide that decides whether they trust the rest. '
-      'Read the three we did not do out loud. Then the bar at the bottom.')
-
-# ════════════════════════════════════════════════════════════════════
-# 6 · the four findings
-# ════════════════════════════════════════════════════════════════════
-slide('found', head('What we found', 'Four results, measured since November')
-      + '<div class="three r" style="--d:.2s">'
-      + card('A DIAGNOSIS', [
-          'In November the model scored the no-motion baseline <em>exactly</em>. '
-          'The cause was not the architecture — the encoder was given absolute '
-          'coordinates, in which one frame of motion is under 1% of the input.',
-          'Feeding motion directly fixed it.'], tone='tissue')
-      + card('A RANKING', [
-          f'First of {R["n_methods"]} methods under one protocol applied identically.',
-          f'{R["gain_static"]}% better than assuming nothing moves; beats the next '
-          f'best on {R["wins_next"]} of 10 recordings; every comparison survives Holm '
-          f'correction.'])
-      + card('A HORIZON', [
-          'Constant velocity wins at one frame ahead and is worse than doing nothing '
-          'by ten.',
-          'Where a learned prior pays is a property of the <em>horizon</em>, not of '
-          'the architecture. That shapes the product.'], tone='green')
-      + '</div>'
-      + '<div class="twocol r" style="--d:.3s">'
-      + card('A CONFIDENCE', [
-          f'Spread across {R["hypotheses"]} sampled futures tracks realised error at '
-          f'r = {R["calib_r"]}.',
-          f'None of the other {R["n_methods"]} methods offers any confidence estimate '
-          f'at all. This is the part of the work with no substitute.'])
-      + card('AND ONE MORE, RUN LAST WEEK', [
-          'The model is trained against the reconstruction’s own trajectory. You can '
-          'fairly ask whether it learned tissue motion or learned the reconstruction.',
-          'So we rendered the prediction and compared it against the real future '
-          'frame. <em>Slide 11.</em>'], tone='tissue')
-      + '</div>',
-      'Thirty seconds each. The diagnosis is the one that transfers beyond surgery: '
-      'if the thing you are predicting is a fraction of a per cent of the state you '
-      'hand the encoder, the model learns the mean and scores like a constant.')
+      + note(f'Unplanned extras: an image-space test (slide [[imsp]]) · a test plan '
+             f'with {R["tests"]} cases (slide [[qual]])'),
+      'Two to four minutes. Three of six; read the three misses out loud. Every result '
+      'slide is now epoch 100, nothing left at 60. Module 8 Studies A and B are in the '
+      f'paper; Study C was {R["study_c_hours"]} hours of compute and we did not run it. '
+      'Neither correction was the cause: the encoder was being fed absolute '
+      'coordinates. Both corrections are deployed anyway. Leave-one-video-out is '
+      'written as Module 10 Study B and not run, so selection and reporting still share '
+      'the held-out windows. The paper is '
+      f'{R["paper_pages"]} pages, {R["paper_body"]} of text plus {R["paper_refs"]} '
+      'references, ready to submit. The corpus is still ten recordings of one '
+      'procedure type.')
 
 # ════════════════════════════════════════════════════════════════════
 # 7 · the comparison
 # ════════════════════════════════════════════════════════════════════
-slide('cmp', head('Result 1 · accuracy',
-                  f'First of {R["n_methods"]} methods — and it is not noise')
+slide('cmp', head('Result 1 · against state of the art',
+                  f'First of {R["n_methods"]} methods, including the base paper')
       + fig(FIG / 'comparison.png', 'wide deckfig')
       + '<div class="stats3 fig-wide-stats r" style="--d:.26s">'
       + stat(R['ours_mpe'], 'our Mean Point Error')
       + stat(f'+{R["gain_static"]}%', 'over assuming no motion')
       + stat(f'{R["wins_next"]} / 10', 'recordings beat the next best', 'gold')
       + '</div>'
-      + note(f'Paired across the ten recordings rather than pooled: exact two-sided '
-             f'Wilcoxon <em>p</em> = {R["p_next"]} against the next best method, '
-             f'median per-recording gain {R["median_gain"]}%, and all ten comparisons '
-             f'survive Holm–Bonferroni correction — the largest adjusted p is '
-             f'{R["worst_holm"]}.'),
+      + note(f'5 classical · 5 learned, incl. PointRNN (base paper) · <em>p</em> = '
+             f'{R["p_next"]} vs next best, all 10 survive Holm · baselines '
+             f'{R["baseline_epochs"]} epochs, ours {R["ckpt_epoch"]}'),
       'Left: accuracy against horizon, all eleven methods, ours in red. Right: '
-      'accuracy against model size — we are the largest model on the slide and that '
-      'is a fair criticism, so say it first. The bar at the bottom is the real point: '
-      'this is not one lucky recording.')
+      'accuracy against model size; we are the largest model on the slide, and that is '
+      'a fair criticism, so say it first. The point of the bar: the test is paired '
+      'across the ten recordings rather than pooled, exact two-sided Wilcoxon, median '
+      f'per-recording gain {R["median_gain"]}%, and all ten comparisons survive '
+      f'Holm–Bonferroni; the largest adjusted p is {R["worst_holm"]}. This is not one '
+      'lucky recording. The eleven: five classical (no motion, constant velocity, '
+      'constant acceleration, linear fit, Kalman) and five learned (MLP, GRU, LSTM, '
+      'Transformer, and PointRNN run as PointLSTM, the base paper), all on identical '
+      'held-out windows with the same metric code. Read the training-budget caveat '
+      'aloud: part of the margin over the learned baselines may be budget, and '
+      'retraining them at ours is the obvious next run.', sid='cmp')
 
 # ════════════════════════════════════════════════════════════════════
 # 8 · the root cause
@@ -396,34 +690,31 @@ slide('cmp', head('Result 1 · accuracy',
 slide('root', head('Result 2 · diagnosis',
                    'A signal below the scale of its own input')
       + '<div class="twocol r" style="--d:.2s">'
-      + card('AT THE MID-EVALUATION', [
-          'The model agreed with the truth about direction and collapsed in magnitude.',
-          f'It scored the no-motion baseline exactly: <em>{R["old_gain"]}%</em>.',
-          'We assumed a tuning problem, and wrote two corrections for it.'],
-          tone='tissue')
-      + card('WHAT IT ACTUALLY WAS', [
-          'The context encoder was fed absolute coordinates. One frame of displacement '
-          'is under one per cent of that magnitude, so the target sat below the '
-          'resolution of the input.',
-          'The degenerate answer — predict the mean, which for tissue is roughly zero '
-          '— scores almost as well as the right one.'])
+      + card('BEFORE THE FIX', [
+          'Right direction, almost zero size',
+          f'Scored exactly like “no motion”: {R["old_gain"]}%'], tone='tissue')
+      + card('THE CAUSE', [
+          'Input was absolute coordinates',
+          'One frame of motion: under 1% of that',
+          'Predicting the average scored nearly as well'])
       + '</div>'
-      + verdict('The fix was to feed the encoder <em>motion</em> relative to the most '
-                'recent frame, at unit variance, keeping the absolute frame only as an '
-                'anchor.')
+      + verdict('Fix: feed the encoder <em>motion</em>, not position.')
       + '<div class="stats3 r" style="--d:.4s">'
       + stat(R['cos_one'], 'direction agreement at k = 1')
       + stat(R['mag_ratio'], 'magnitude ratio — was about zero')
       + stat(f'{R["motion_px"]} px → {R["err_px"]} px', 'tissue moves · we are wrong',
              'gold')
-      + '</div>'
-      + note(f'Those last two are the measurement a surgeon would make. One frame '
-             f'ahead the tissue moves {R["motion_px"]} pixels on a 640×360 frame and '
-             f'we are wrong by {R["err_px"]} — so {R["residual"]}% of the motion is '
-             f'still unexplained. Scene units mean nothing; pixels mean something.'),
-      'The result that generalises past surgery. We spent weeks on the architecture '
-      'before finding it was the input representation. If a panel member works on '
-      'anything predictive, this is the slide they will remember.')
+      + '</div>',
+      'The result that generalises past surgery. Before the fix the model agreed with '
+      'the truth about direction and collapsed in magnitude, and we assumed a tuning '
+      'problem and wrote two corrections. The real cause: one frame of displacement is '
+      'under one per cent of the absolute coordinates, so the target sat below the '
+      'resolution of the input, and predicting the mean scored almost as well. The fix '
+      'feeds motion relative to the most recent frame, at unit variance, keeping the '
+      f'absolute frame only as an anchor. In pixels: one frame ahead the tissue moves '
+      f'{R["motion_px"]} px on a 640×360 frame and we are wrong by {R["err_px"]} px, '
+      f'so {R["residual"]}% of the motion is still unexplained. Pixels mean something '
+      'to a surgeon; scene units do not.', sid='root')
 
 # ════════════════════════════════════════════════════════════════════
 # 9 · the horizon
@@ -437,82 +728,79 @@ slide('hor', head('Result 3 · rollout',
       + stat(f'step {R["cross"]}', 'where doing nothing overtakes it')
       + stat(R['growth'], 'our rollout growth — linear')
       + '</div>'
-      + note(f'We report this against ourselves: a two-line formula beats a 16-million '
-             f'parameter model one frame ahead, and it is on the slide. By step ten '
-             f'that same formula is {R["cv_ten"]}× worse than assuming nothing moves. '
-             f'The useful horizon for the learned model is one to three frames, and '
-             f'nothing here supports using it further.'),
-      'Do not skip the admission. An examiner who spots it alone trusts the deck less; '
-      'one who hears it from you trusts it more. The point is that the crossover '
-      'exists and we have located it.')
+      + note(f'Constant velocity wins at 1 frame · {R["cv_ten"]}× worse than doing '
+             f'nothing by step 10 · useful range: 1–3 frames'),
+      'Do not skip the admission: a two-line formula beats a 16-million-parameter '
+      f'model one frame ahead, and by step ten that same formula is {R["cv_ten"]} times '
+      'worse than assuming nothing moves. The crossover exists and we have located it. '
+      'The useful horizon for the learned model is one to three frames, and nothing '
+      'here supports using it further. An examiner who spots the admission alone '
+      'trusts the deck less; one who hears it from you trusts it more.', sid='hor')
 
 # ════════════════════════════════════════════════════════════════════
 # 10 · uncertainty
 # ════════════════════════════════════════════════════════════════════
-slide('unc', head('Result 4 · calibrated confidence',
+slide('unc', head('Result 4 · confidence',
                   'The model knows when it should not be trusted')
       + '<div class="twocol r" style="--d:.2s">'
-      + card('HOW IT IS OBTAINED', [
-          f'Raising the sampler’s stochasticity yields {R["hypotheses"]} distinct '
-          f'plausible futures from one context window instead of a single answer.',
-          'The spread between them <em>is</em> the confidence estimate. No extra '
-          'training, no extra supervision — it falls out of the generative '
-          'formulation.'])
-      + card('WHY IT MATTERS MORE THAN THE MARGIN', [
-          'A guidance display that is confidently wrong is worse than one that says it '
-          'does not know.',
-          f'None of the other {R["n_methods"]} methods provides any confidence '
-          f'estimate. That, rather than the accuracy margin, is the reason to prefer a '
-          f'generative model here.'], tone='green')
+      + card('HOW IT WORKS', [
+          f'{R["hypotheses"]} different futures from one input',
+          'Their spread is the confidence',
+          'No extra training or labels'])
+      + card('WHY IT MATTERS', [
+          'Confidently wrong is worse than unsure',
+          f'None of the other {R["n_baselines"]} methods offers it'], tone='green')
       + '</div>'
       + '<div class="stats3 r" style="--d:.34s">'
       + stat(f'r = {R["calib_r"]}', 'spread against realised error')
       + stat(R['hypotheses'], 'plausible futures per window')
-      + stat('0 of 11', 'baselines offering any confidence', 'gold')
+      + stat(f'0 of {R["n_baselines"]}', 'other methods supplying one', 'gold')
       + '</div>'
-      + note('The calibration is fitted on training-segment windows only, and it is a '
-             'single scalar per horizon — so the held-out numbers are not fitted to '
-             'themselves.'),
-      'If you remember one argument for why this had to be a diffusion model rather '
-      'than a regressor, it is this slide. The margin over an MLP is seven per cent. '
-      'The confidence estimate has no substitute at any margin.')
+      + note('r is a plain correlation on held-out data — nothing is fitted'),
+      'Raising the sampler’s randomness gives several plausible futures from one '
+      'context window instead of a single answer, and the spread between them is the '
+      'confidence estimate; it falls out of the generative model at no extra cost. If '
+      'you remember one argument for why this had to be a diffusion model rather than '
+      f'a regressor, it is this slide: the margin over an MLP is {R["gain_next"]} per '
+      'cent, the confidence estimate has no substitute at any margin. If asked whether '
+      'a Kalman filter also gives uncertainty: in principle yes, but the Kalman '
+      'baseline here runs on hand-set noise and nobody has measured whether its '
+      'covariance tracks error. Our spread has been measured.')
 
 # ════════════════════════════════════════════════════════════════════
 # 11 · image-space evaluation
 # ════════════════════════════════════════════════════════════════════
 slide('imsp', head('Result 5 · the circularity question',
                    'We tested the hardest objection to this work')
-      + note('<em>The objection.</em> The model is trained and scored against the '
-             'reconstruction’s own output. A model that learned the reconstruction’s '
-             'errors perfectly would score well here and tell a surgeon nothing.',
-             live=True)
+      + note('<em>The objection:</em> the model is scored against our own '
+             'reconstruction.', live=True)
       + '<div class="twocol r" style="--d:.24s">'
       + card('THE TEST', [
-          f'At each of {R["im_origins"]} held-out origins, render three scenes: the '
-          f'reconstruction of the true frame, our prediction, and the last geometry '
-          f'left where it was. {R["im_renders"]} renders over all ten recordings.',
-          'This depends on the reconstruction only through the renderer — never '
-          'through the target.'])
-      + card('THE ANSWER, BOTH HALVES', [
-          f'Reconstruction {R["im_recon"]} dB · ours {R["im_ours"]} dB · static '
-          f'{R["im_static"]} dB. So {R["im_head"]} dB of headroom, of which we recover '
-          f'<em>{R["im_full"]}%</em> — and {R["im_tissue"]}% inside the tissue mask.',
-          'The gain is real. Most of the headroom is not recovered. Both of those are '
-          'findings.'], tone='tissue')
+          f'{R["im_origins"]} held-out moments, all 10 videos',
+          'Render our prediction and “no motion”',
+          'Score both against the real frame'])
+      + card('THE ANSWER', [
+          f'Ours {R["im_ours"]} dB · no motion {R["im_static"]} dB',
+          f'Recovers {R["im_full"]}% of the gap ({R["im_tissue"]}% on tissue)',
+          'A real gain, but a small one'], tone='tissue')
       + '</div>'
       + '<div class="stats3 r" style="--d:.38s">'
       + stat(f'{R["im_wins"]} / 10', 'recordings improved, tissue mask')
       + stat(f'{R["im_median"]} dB', f'median, exact p = {R["im_p"]}')
       + stat(f'{R["im_k1"]}% → {R["im_k3"]}%', 'recovered at k = 1, then k = 3', 'gold')
       + '</div>'
-      + verdict('So the improvement <em>survives rendering</em> — the geometry tracks '
-                'the imaged tissue, not just the reconstruction’s trajectory — and it '
-                'is confined to short horizon. We would rather tell you that than have '
-                'you ask.'),
-      'The slide we are most pleased with, and it was run last week. The honest '
-      'reading is the verdict bar: one frame ahead, the prediction is a measurable '
-      'refinement of assuming the tissue stands still. It is not a substitute for '
-      'seeing it.')
+      + verdict('The gain <em>survives rendering</em> — at short horizons only.'),
+      'The objection in full: a model that learned the reconstruction’s errors '
+      'perfectly would score well and tell a surgeon nothing. So at each of '
+      f'{R["im_origins"]} held-out origins we rendered three scenes: the '
+      'reconstruction of the true frame, our prediction, and the last geometry left '
+      f'where it was; {R["im_renders"]} renders over all ten recordings. This depends '
+      'on the reconstruction only through the renderer, never through the target. '
+      f'Reconstruction {R["im_recon"]} dB, ours {R["im_ours"]}, static '
+      f'{R["im_static"]}: {R["im_head"]} dB of headroom, of which we recover '
+      f'{R["im_full"]}%, and {R["im_tissue"]}% inside the tissue mask. Honest reading: '
+      'one frame ahead the prediction is a measurable refinement of assuming the '
+      'tissue stands still, not a substitute for seeing it.', sid='imsp')
 
 # ════════════════════════════════════════════════════════════════════
 # 12 · reconstruction, honestly
@@ -521,32 +809,28 @@ slide('recon', head('Objective 2, in full',
                     'The reconstruction: what it is, and what it is not')
       + '<div class="twocol r" style="--d:.2s">'
       + card('WHAT WE MEASURED', [
-          f'{R["recon_mean"]} dB mean PSNR and SSIM {R["recon_ssim"]} across '
-          f'{R["recon_videos"]} recordings and {R["frames"]} frames.',
-          f'Best {R["recon_best"]} dB, worst {R["recon_worst"]} dB, at '
-          f'{R["recon_min"]} minutes per recording on one T4.',
-          'The spread is not noise — the two weakest recordings have the most '
-          'sustained instrument occlusion.'])
-      + card('WHY NO COMPARISON IS LIKE FOR LIKE', [
-          f'Published Gaussian methods report {R["pub_lo"]}–{R["pub_hi"]} dB on the '
-          f'EndoNeRF benchmark. We are below that, and the numbers are not comparable '
-          f'anyway:',
-          'different recordings, mostly stereo depth as supervision where we have a '
-          'monocular prior, and benchmark sequences that are shorter, centred and far '
-          'less occluded than ours.'], tone='tissue')
+          f'{R["recon_mean"]} dB PSNR · SSIM {R["recon_ssim"]}',
+          f'Best {R["recon_best"]} dB · worst {R["recon_worst"]} dB',
+          f'{R["recon_min"]} min per video on one T4 GPU'])
+      + card('WHY NOT LIKE FOR LIKE', [
+          f'Published: {R["pub_lo"]}–{R["pub_hi"]} dB on EndoNeRF',
+          'They use stereo depth; we use one camera',
+          'Their clips: shorter, less occluded'], tone='tissue')
       + '</div>'
-      + verdict('We make <em>no</em> state-of-the-art claim for this stage and no '
-                'claim of parity.')
-      + note('The claim we do make is narrow and sufficient: monocular reconstruction '
-             'at this fidelity yields identity-preserving trajectories dense enough to '
-             'train a predictor on. Slide 11 measures that — prediction built on this '
-             'reconstruction improves the rendered frame on nine of ten recordings. '
-             'Making the reconstruction figures themselves comparable means running '
-             'our pipeline on EndoNeRF, which is written and not yet run.'),
-      'If the panel challenges reconstruction quality, come here deliberately. Do not '
-      'argue that 26 dB is competitive — it is not. Argue that reconstruction is an '
-      'enabling stage, that the objective it serves is sufficiency for prediction, and '
-      'that we measured sufficiency directly.')
+      + verdict('No state-of-the-art claim for reconstruction.')
+      + note('What it must do: be good enough to predict from — slide [[imsp]] shows '
+             'it is.'),
+      f'Measured across {R["recon_videos"]} recordings and {R["frames"]} frames. The '
+      'spread is not noise: the two weakest recordings have the most sustained '
+      'instrument occlusion. Published Gaussian methods report '
+      f'{R["pub_lo"]}–{R["pub_hi"]} dB on the EndoNeRF benchmark; the numbers are not '
+      'comparable anyway, because of different recordings, stereo depth against our '
+      'monocular prior, and shorter, centred, less occluded sequences. If challenged, '
+      'do not argue that 26 dB is competitive. Argue that reconstruction is an enabling '
+      'stage, that what it must deliver is sufficiency for prediction, and that slide '
+      '[[imsp]] measured it: prediction built on it improves the rendered frame on nine '
+      'of ten recordings. Running on EndoNeRF is scaffolded as Module 10 Study C.',
+      sid='recon')
 
 # ════════════════════════════════════════════════════════════════════
 # 13 · engineering quality
@@ -555,34 +839,33 @@ slide('qual', head('Code quality and testing',
                    'How we know the software does what we say it does')
       + '<div class="stats3 r" style="--d:.18s">'
       + stat(f'{R["tests"]} / {R["tests"]}', 'automated tests passing, 0 failing')
-      + stat(f'{R["gates"]} / {R["gates"]}', 'model release gates passed')
-      + stat('4', 'defects caught before the viva', 'gold')
+      + stat(f'{R["gates"]} / {R["gates"]}', 'model quality gates passed')
+      + stat(R['defects'], 'defects the suite caught', 'gold')
       + '</div>'
       + '<div class="three r" style="--d:.28s">'
       + card('WHAT IS TESTED', [
-          'The demonstrator, the inference server, the paper’s number pipeline and the '
-          'notebook-cell contracts — everything that ships to a reader or a user.',
-          'Runs on CPU with no GPU, no Drive mount and no network, so a marker can run '
-          'it.'])
+          'Demonstrator and inference server',
+          'The paper’s number pipeline',
+          'Runs on CPU, no GPU or network'])
       + card('WHAT IS NOT', [
-          'Modules 1–3 and 5–7 have no unit tests. They need a GPU and produce a '
-          'measured fit, so they are verified by measurement instead — PSNR per '
-          'recording, and six release gates on the trained model.',
-          '<code>docs/TESTING.md</code> says so in those words.'], tone='tissue')
-      + card('DEFECTS IT CAUGHT', [
-          'A blank demonstrator on <code>file://</code> — which passed every test '
-          'under a headless DOM.',
-          'Two runtime errors in a cell nothing had ever executed.',
-          'A literal <code>nan</code> reaching the PDF, and assumed camera intrinsics '
-          'displayed as measured.'], tone='green')
+          'Modules 1–3 and 5–7: no unit tests',
+          f'Checked by measurement and {R["gates"]} quality gates'], tone='tissue')
+      + card('DEFECTS CAUGHT', [
+          'Blank page when opened from a file',
+          'Two errors in a never-run cell',
+          'A “nan” printed in the PDF',
+          'Assumed camera settings shown as measured'], tone='green', dense=True)
       + '</div>'
-      + note('And one discipline worth naming: <em>no measured number is typed</em> '
-             'into the paper or into this deck. Both read the result files the '
-             'pipeline writes, so neither can disagree with the data — or with each '
-             'other.'),
-      'Thirty seconds. The honest card is the middle one: we are not claiming the '
-      'research pipeline is unit tested. Mention that the deck reads the result files '
-      '— it is a small thing that says a lot about how the project was run.')
+      + note('No number is typed by hand — the paper and this deck read the result '
+             'files.'),
+      'Thirty seconds. The suite covers everything that ships to a reader or a user: '
+      'the demonstrator, the inference server, the paper’s number pipeline and the '
+      'notebook-cell contracts, and it runs on CPU with no GPU, no Drive and no '
+      'network, so a marker can run it. The honest card is the middle one: Modules 1 to '
+      '3 and 5 to 7 need a GPU and produce a measured fit, so they are verified by '
+      'measurement, PSNR per recording and the quality gates, and docs/TESTING.md says '
+      'so. The blank-page defect passed every test under a headless DOM. Mention that '
+      'the deck reads the result files: it says a lot about how the project was run.', sid='qual')
 
 # ════════════════════════════════════════════════════════════════════
 # 14 · demonstration
@@ -590,68 +873,50 @@ slide('qual', head('Code quality and testing',
 slide('demo', head('Demonstration', 'What you are about to see, running live')
       + '<div class="split-img wide-l r" style="--d:.2s"><div>'
       + steps([
-          ('A held-out moment, not a training one',
-           'Every origin shown is in the temporal tail the model never trained on.'),
-          ('Prediction and truth, overlaid',
-           'Where the model thinks the tissue is going, against where it went.'),
-          ('Confidence, drawn per point',
-           'The spread across sampled futures, at the horizon you select.'),
-          ('It never overstates the result',
-           'When a baseline wins, the display names the baseline. That is a tested '
-           'property, not an intention.'),
+          ('A held-out moment, never trained on', ''),
+          ('Prediction and truth, overlaid', ''),
+          ('Confidence drawn per point', ''),
+          ('Names the baseline when one wins', ''),
       ])
       + '</div>' + fig(IMG / 'sidebyside.jpg') + '</div>'
-      + note('It runs from the file system — no server, no network, no installation. '
-             'That is the constraint a clinical environment actually imposes, and it '
-             'is why the page is a single self-contained file.', live=True),
-      'Open demo/clinical/index.html by double-click. Do not serve it — the whole '
-      'point is that it works without a server. Walk the horizons, show the spread '
-      'growing, and find a moment where a baseline wins so they see the display name '
-      'it.')
+      + note('Opens by double-click — no server, no network. Optional live mode after '
+             'sign-in.', live=True),
+      'Open demo/clinical/index.html by double-click first: that is the path that must '
+      'work, and it is the constraint a clinical environment imposes. Every origin '
+      'shown is in the temporal tail the model never trained on. Walk the horizons, '
+      'show the spread growing, and find a moment where a baseline wins so they see '
+      'the display name it; that is a tested property. Only then, if the server is '
+      'already running (python3 serve/server.py --warm, open localhost:8765), sign in '
+      'and run one live prediction. If anything misbehaves, close the tab and stay on '
+      'the double-click page; it is the same data.')
 
 # ════════════════════════════════════════════════════════════════════
 # 15 · limitations
 # ════════════════════════════════════════════════════════════════════
-slide('lim', head('Limitations, stated by us', 'What this does not yet support')
-      + '<div class="three r" style="--d:.2s">'
-      + card('THE EVALUATION', [
-          'Ten recordings, one procedure type, one institution — small for a '
-          'generative model, and we see overfitting to match.',
-          'Model selection and reporting use the same held-out windows, so the figures '
-          'are mildly optimistic.',
-          'No public benchmark, so no number here is directly comparable with a '
-          'published one.'], tone='tissue')
-      + card('THE METHOD', [
-          'The useful horizon is one to three frames. Nothing in the rollout supports '
-          'using the predictor further out.',
-          'The supervision target is the reconstruction’s own trajectory, with the '
-          'consequences measured on slide 11.',
-          'Tissue geometry only — not instruments, illumination or appearance.'],
-          tone='tissue')
-      + card('THE ROUTE TO USE', [
-          f'Reconstruction takes {R["recon_min"]} minutes per scene. That is '
-          f'structurally incompatible with live operation, and no faster GPU fixes it '
-          f'— it needs feed-forward reconstruction, which is a research programme.',
-          'No clinical evaluation, no IRB, no latency budget agreed with a surgeon.'],
-          tone='tissue')
+slide('lim', head('Limitations and next steps', 'Two gaps we are closing next')
+      + '<div class="twocol r" style="--d:.2s">'
+      + card('NO PUBLIC BENCHMARK YET', [
+          'Our recordings are not a public dataset',
+          'Next: run on EndoNeRF (already set up)'], tone='tissue')
+      + card('PIXELS, NOT MILLIMETRES', [
+          'One camera cannot measure real size',
+          'Pixels: what a surgeon actually sees'], tone='tissue')
       + '</div>'
-      + note('Monocular video fixes no metric scale, so our errors are in pixels and '
-             'scene units rather than the millimetres a clinical evaluation would '
-             'require. We convert to pixels because a pixel is something a surgeon can '
-             'see. We do not convert to millimetres, because we would be making it up.')
       + steps([
-          ('Leave-one-recording-out evaluation',
-           'Written as Module 10 Study B, about three hours of compute. It removes the '
-           'optimism above.'),
-          ('Run the pipeline on EndoNeRF',
-           'Study C — so the reconstruction figures become comparable with published '
-           'ones.'),
-          ('Extend the corpus',
-           'Prioritising a second procedure type over more clips of the same one.'),
+          ('Run the pipeline on EndoNeRF', ''),
+          ('Add a second type of surgery', ''),
       ]),
-      'Do not rush this and do not apologise through it. A research panel reads a '
-      'candid limitations slide as competence. The three numbered items are the answer '
-      'to "what would you do with another month".')
+      'Thirty seconds: two gaps, each with its next step. EndoNeRF is the standard '
+      'public benchmark, scaffolded as Module 10 Study C, and it makes the '
+      'reconstruction figures comparable with published ones. Millimetres would need '
+      'a stereo camera or another source of real-world scale. If the panel raises '
+      'anything else, answer it directly; the report states each one. The useful '
+      'horizon is one to three frames (slide [[hor]]). Reconstruction takes '
+      f'{R["recon_min"]} minutes per scene, too slow for live use. Selection and '
+      'reporting share the held-out windows, and the learned baselines trained for '
+      f'{R["baseline_epochs"]} epochs against our {R["ckpt_epoch"]}; '
+      'leave-one-recording-out at one budget (Module 10 Study B) removes both. The '
+      'corpus is ten recordings of one procedure type.')
 
 # ════════════════════════════════════════════════════════════════════
 # 16 · close
@@ -660,34 +925,45 @@ slide('close', head('What we contributed',
                     'A system that predicts forward, and a finding that outlives it')
       + '<div class="twocol r" style="--d:.2s">'
       + card('THE SYSTEM', [
-          'Future 3D tissue geometry, from monocular video, learned without '
-          'annotation, scored geometrically, with a calibrated per-prediction '
-          'confidence.',
-          'We know of no published method that does all of that at once.'])
+          'Predicts future 3D tissue shape',
+          'One camera, no labels',
+          'A confidence for every prediction'])
       + card('THE FINDING', [
-          'A target below one per cent of its input magnitude is invisible to the '
-          'encoder, and the model degenerates to the conditional mean.',
-          'That is not a surgical result — it <em>transfers</em> anywhere the quantity '
-          'predicted is small relative to the state carrying it.'], tone='tissue')
+          'A signal under 1% of its input is ignored',
+          'Holds well beyond surgery'], tone='tissue')
       + '</div>'
       + '<div class="twocol r" style="--d:.3s">'
       + card('THE DELIVERABLES', [
-          'A nine-module pipeline; a 14-page LNCS manuscript with every number '
-          'generated from the result files; a demonstrator that runs from a file '
-          f'system; and {R["tests"]} automated tests with the plan and results '
-          f'documented.'])
-      + card('WHAT WE WOULD NOT CLAIM', [
-          'That the reconstruction is state of the art, that the horizon is long '
-          'enough to be useful in theatre, or that any of this is ready for a patient.',
-          'The paper says so, and so do we.'], tone='green')
+          'Ten-module pipeline',
+          f'{R["paper_pages"]}-page LNCS paper',
+          'Offline demonstrator',
+          f'{R["tests"]} automated tests'], dense=True)
+      + card('WHAT WE DO NOT CLAIM', [
+          'State-of-the-art reconstruction',
+          'Readiness for clinical use'], tone='green')
       + '</div>'
       + verdict('Thank you. <em>Questions.</em>'),
-      'Close on the finding rather than the system — it is what a research panel will '
-      'remember, and it is genuinely transferable. Then invite questions.')
+      'Close on the finding rather than the system: a target below one per cent of '
+      'its input magnitude is invisible to the encoder, and the model degenerates to '
+      'the conditional mean. That is not a surgical result; it transfers anywhere the '
+      'quantity predicted is small relative to the state carrying it. The system: '
+      'future 3D tissue geometry from monocular video, learned without annotation, with '
+      'a calibrated confidence per prediction; we know of no published method that '
+      f'does all of that at once. Deliverables: the paper has every number generated '
+      f'from the result files, and the {R["tests"]} tests come with the plan and '
+      'results documented. Then invite questions.')
 
 
 # ════════════════════════════════════════════════════════════════════
 CSS = (_lighten(CSS) if LIGHT else CSS) + EXTRA
+
+def _resolve(m):
+    if m.group(1) not in SID:
+        raise SystemExit(f'unresolved slide reference [[{m.group(1)}]]')
+    return str(SID[m.group(1)])
+
+
+slides = [re.sub(r'\[\[([a-z]+)\]\]', _resolve, s) for s in slides]
 
 body = []
 for idx, s in enumerate(slides, 1):
