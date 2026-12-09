@@ -6,6 +6,16 @@ repeat containers with an N-times label.
 Content is taken from the implementation, not sketched -- ConditionalDenoiser
 in module5_diffusion.py for the left plate, the sampler and evaluation path in
 module6_prediction.py for the right one.
+
+Corrected 9 December 2026 against the epoch-100 checkpoint's arch_cfg. The figure
+had kept the original 4-frame model after the window was widened to 32 and the
+context became motion plus position (commit f159083, 11 November): it now draws
+W = 32 with six input channels, a pre-norm temporal block (norm_first=True), a
+learned temporal encoding, the 1024 -> 1024 -> 512 -> 3 head, and the residual to
+constant velocity as the diffusion target.
+
+    python3 arch_svg.py --png ../paper/lncs/figures/architecture.png   # print copy
+    python3 arch_svg.py --plates ../paper/lncs/figures                 # report plates
 """
 
 # paper-figure palette
@@ -44,6 +54,7 @@ def use_light():
     globals().update(_LIGHT)
 
 P = []
+O = []   # labels drawn last, over a plate-coloured ground, so no line runs through them
 
 
 def esc(t):
@@ -96,20 +107,40 @@ def squiggle(cx, cy):
     P.append(f'<circle cx="{cx}" cy="{cy}" r="15" fill="none" stroke="{LINE}" stroke-width="1.3"/>')
 
 
+def learned(cx, cy):
+    """A learned table (an nn.Parameter), drawn as rows, where the sine motif would
+    claim a fixed sinusoidal encoding the model does not use."""
+    P.append(f'<circle cx="{cx}" cy="{cy}" r="15" fill="none" stroke="{LINE}" stroke-width="1.3"/>')
+    for dy in (-5, 0, 5):
+        P.append(f'<line x1="{cx-7}" y1="{cy+dy}" x2="{cx+7}" y2="{cy+dy}" stroke="{LINE}" '
+                 f'stroke-width="1.4"/>')
+
+
+# Approximate advance per character, for the ground behind a label.
+_ADV = {'shape': 6.7, 'grp': 8.0}
+
+
 def txt(x, y, t, cls='lbl', anchor='middle'):
-    P.append(f'<text x="{x}" y="{y}" class="{cls}" text-anchor="{anchor}">{esc(t)}</text>')
+    el = f'<text x="{x}" y="{y}" class="{cls}" text-anchor="{anchor}">{esc(t)}</text>'
+    if cls in _ADV:
+        w = len(t) * _ADV[cls] + 8
+        O.append(f'<rect x="{x - w / 2:.1f}" y="{y - 11}" width="{w:.1f}" height="15" '
+                 f'fill="{PAPER}"/>' + el)
+    else:
+        P.append(el)
 
 
 def build():
     P.clear()
+    O.clear()
     P.append(f'''<defs>
 <marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5"
  orient="auto-start-reverse"><path d="M0,1.2 L8.5,5 L0,8.8 z" fill="{LINE}"/></marker>
 <marker id="p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5"
  orient="auto-start-reverse"><path d="M0,1.2 L8.5,5 L0,8.8 z" fill="#D62828"/></marker>
 </defs>''')
-    P.append(f'<rect x="0" y="0" width="780" height="812" rx="6" fill="{PAPER}"/>')
-    P.append(f'<rect x="840" y="0" width="780" height="812" rx="6" fill="{PAPER}"/>')
+    P.append(f'<rect x="0" y="0" width="780" height="832" rx="6" fill="{PAPER}"/>')
+    P.append(f'<rect x="840" y="0" width="780" height="832" rx="6" fill="{PAPER}"/>')
 
     # ═══════════ PLATE A — Module 5, read bottom to top ═══════════
     txt(390, 28, 'MODULE 5  —  Conditional Denoiser', 'plate')
@@ -120,7 +151,7 @@ def build():
     txt(390, 112, 'v-prediction · cosine schedule · Min-SNR-γ', 'shape')
     up(390, 134, 96)
     rbox(390, 140, 250, 34, ['Concat  →  Output Head'], PURPLE)
-    txt(390, 190, '(B, 512, 1024) → 512 → 3', 'shape')
+    txt(390, 190, '(B, 512, 1024) → 1024 → 512 → 3', 'shape')
 
     # bidirectional cross-attention
     cont(100, 212, 576, 116, '', 'left')
@@ -137,16 +168,18 @@ def build():
     path(f'M {R-98} 290 H {L+98}', dash=True)
     txt(390, 344, 'BIDIRECTIONAL CROSS-ATTENTION   ·   dashed = key / value', 'grp')
 
-    # left branch: temporal transformer over the 4-frame axis
-    up(L, 300, 288)
+    # left branch: pre-norm temporal transformer over the 32-frame axis, per point
     oplus(L, 372)
-    up(L, 361, 334)
+    up(L, 361, 300)
     rbox(L, 386, 196, 34, ['Last-frame pool'], WHITE, small=True)
     cont(100, 434, 230, 196, '3 ×', 'left')
-    rbox(L, 444, 196, 28, ['Add & Norm'], OLIVE, small=True)
-    rbox(L, 488, 196, 34, ['Feed Forward'], BLUE, small=True)
-    rbox(L, 544, 196, 28, ['Add & Norm'], OLIVE, small=True)
-    rbox(L, 588, 196, 34, ['Self-Attention over the 4 frames'], ORANGE, small=True)
+    rbox(L, 444, 196, 28, ['Add'], OLIVE, small=True)
+    rbox(L, 488, 196, 34, ['Norm → Feed Forward'], BLUE, small=True)
+    rbox(L, 544, 196, 28, ['Add'], OLIVE, small=True)
+    rbox(L, 588, 196, 34, ['Norm → Self-Attention'], ORANGE, small=True)
+    txt(462, 520, 'attends over', 'note')
+    txt(462, 534, 'W = 32 frames,', 'note')
+    txt(462, 548, 'one point at a time', 'note')
     up(L, 444, 420); up(L, 488, 472); up(L, 544, 522); up(L, 588, 572)
     path(f'M {L-108} 605 V 558 H {L-98}')
     path(f'M {L-108} 505 V 458 H {L-98}')
@@ -160,7 +193,7 @@ def build():
 
     # conditioning
     oplus(L, 669); oplus(R, 669)
-    squiggle(L - 84, 669); txt(L - 84, 706, 'Temporal', 'cond'); txt(L - 84, 720, 'Encoding', 'cond')
+    learned(L - 84, 669); txt(L - 84, 706, 'Learned temporal', 'cond'); txt(L - 84, 720, 'encoding', 'cond')
     squiggle(R + 84, 669); txt(R + 84, 706, 'Diffusion', 'cond'); txt(R + 84, 720, 'step  t', 'cond')
     path(f'M {L-69} 669 H {L-11}')
     path(f'M {R+69} 669 H {R+11}')
@@ -172,8 +205,10 @@ def build():
     up(L, 730, 700); up(R, 730, 700)
     rbox(L, 736, 182, 32, ['Point Encoder'], PINK, small=True)
     rbox(R, 736, 182, 32, ['Point Encoder'], PINK, small=True)
-    txt(L, 794, 'Past 4 frames   (B, 4, 512, 3)', 'io')
-    txt(R, 794, 'Noisy displacement xₜ   (B, 512, 3)', 'io')
+    txt(L, 794, 'Past 32 frames   (B, 32, 512, 6)', 'io')
+    txt(L, 812, 'motion since the latest frame + its position', 'shape')
+    txt(R, 794, 'Noisy residual xₜ   (B, 512, 3)', 'io')
+    txt(R, 812, 'what constant velocity gets wrong', 'shape')
     up(L, 782, 770); up(R, 782, 770)
 
     # ═══════════ PLATE B — Module 6 ═══════════
@@ -191,7 +226,7 @@ def build():
     txt(C + 232, 248, 'constant velocity', 'shape')
     path(f'M {C+157} 203 H {C+151}')
 
-    for cx, t, sub in ((C - 176, 'Direct', 'k ≤ 3'),
+    for cx, t, sub in ((C - 176, 'Direct', 'k ≤ 3 · mean of 4'),
                        (C, 'Rollout', '10 frames'),
                        (C + 176, '5 futures', 'uncertainty')):
         rbox(cx, 282, 158, 34, [t], BLUE, small=True)
@@ -200,12 +235,13 @@ def build():
     path(f'M {C-176} 258 H {C+176}', head=False)
     up(C, 258, 220)
 
-    rbox(C, 352, 260, 34, ['Predicted displacement  x̂₀'], WHITE, small=True)
+    rbox(C, 352, 260, 34, ['Predicted displacement'], WHITE, small=True)
     up(C, 352, 316)
     oplus(C, 404)
     rbox(C + 196, 388, 158, 34, ['Constant-velocity base'], OLIVE, small=True)
     path(f'M {C+117} 404 H {C+11}')
-    up(C, 393, 368)
+    up(C, 393, 386)
+    txt(C - 76, 432, 'residual x̂₀ × αₖ', 'shape')
 
     cont(1080, 444, 300, 160, '20 ×', 'right')
     rbox(C, 456, 260, 34, ['DDIM update   xₜ → xₜ₋₁'], BLUE, small=True)
@@ -243,13 +279,59 @@ def build():
 .ckpt{{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:#D62828;
   letter-spacing:.12em}}
 """
-    return (f'<svg class="archsvg" viewBox="0 0 1620 824" width="100%" '
+    return (f'<svg class="archsvg" viewBox="0 0 1620 844" width="100%" '
             f'preserveAspectRatio="xMidYMid meet" role="img" '
             f'aria-label="Architecture of Modules 5 and 6">'
-            f'<style>{style}</style>' + ''.join(P) + '</svg>')
+            f'<style>{style}</style>' + ''.join(P) + ''.join(O) + '</svg>')
+
+
+def render_png(out, scale=2.5):
+    """The print copy the paper and the report include: light plate, the deck's
+    embedded IBM Plex, screenshotted by headless Chrome at `scale`."""
+    import os, pathlib, subprocess, tempfile
+    from surgical_theme import FONTS
+    use_light()
+    svg = build().replace('width="100%"', 'width="1620" height="844"')
+    page = (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{FONTS}'
+            f'html,body{{margin:0;background:#FFFFFF}}</style></head><body>{svg}</body></html>')
+    with tempfile.TemporaryDirectory() as d:
+        src = pathlib.Path(d) / 'arch.html'
+        src.write_text(page, encoding='utf-8')
+        subprocess.run(['google-chrome', '--headless=new', '--disable-gpu', '--no-sandbox',
+                        '--hide-scrollbars', f'--force-device-scale-factor={scale}',
+                        '--window-size=1620,844', '--virtual-time-budget=3000',
+                        f'--screenshot={os.path.abspath(out)}', src.as_uri()],
+                       check=True, capture_output=True)
+    print(f'wrote {out}')
+
+
+def render_plates(outdir, scale=2.5):
+    """Each plate as its own image, for the report, which places Module 5 and Module 6
+    in their own sections and can then print each at twice the size. Cut from the
+    same render as the combined figure, so the three cannot disagree."""
+    import pathlib, tempfile
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as d:
+        full = pathlib.Path(d) / 'full.png'
+        render_png(str(full), scale)
+        im = Image.open(full)
+        s = lambda v: round(v * scale)
+        # Module 5 plate: x 0-780. Module 6 plate from x 792, so the incoming
+        # "trained checkpoint" arrow and its label come with it; it ends at y 735.
+        for name, box in (('architecture_m5.png', (0, 0, 780, 830)),
+                          ('architecture_m6.png', (792, 0, 1620, 735))):
+            out = pathlib.Path(outdir) / name
+            im.crop(tuple(s(v) for v in box)).save(out)
+            print(f'wrote {out}')
 
 
 if __name__ == '__main__':
-    open('/tmp/arch_preview.html', 'w').write(
-        '<body style="margin:0;background:#07100F">' + build() + '</body>')
-    print('preview written')
+    import sys
+    if '--plates' in sys.argv:
+        render_plates(sys.argv[sys.argv.index('--plates') + 1])
+    elif '--png' in sys.argv:
+        render_png(sys.argv[sys.argv.index('--png') + 1])
+    else:
+        open('/tmp/arch_preview.html', 'w').write(
+            '<body style="margin:0;background:#07100F">' + build() + '</body>')
+        print('preview written')

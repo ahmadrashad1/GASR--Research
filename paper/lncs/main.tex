@@ -29,18 +29,21 @@
 % Three lengths from one source, because LNCS page limits differ by venue. Check the
 % call for papers: some count references, some do not.
 %
-%   \compacttrue  (default)  18 pages = 14 of body + 4 of references. The submission.
-%                            Fits a 15-page limit that excludes references, which is
-%                            MIUA's convention; see README.md if a venue counts them.
-%   \compactfalse            20 pages = 16 + 4. The same paper with the cost-of-
+%   \compacttrue  (default)  19 pages = 15 of body + 4 of references. The submission.
+%                            The body ends two-thirds down page 16, so it is about
+%                            0.7 page over a 15-page limit that excludes references
+%                            (MIUA's convention); see README.md for what to cut.
+%   \compactfalse            21 pages = 17 + 4. The same paper with the cost-of-
 %                            inference and failure-localisation sections restored.
-%   \fulltrue                23 pages. Everything, for arXiv or the project report.
+%   \fulltrue                24 pages (23 without the two endoscopic-frame figures).
+%                            Everything, for arXiv or the project report.
 %
 % \iffull only ever adds evidence, never claims: each item it restores is a table or
 % figure whose numbers the shorter builds already state in their text. The pipeline
-% schematic and the per-recording reconstruction table are NOT gated: a paper about
-% nine modules needs its schematic in every build, and the reconstruction spread is
-% evidence for a claim made in the text. \ifcompact is
+% schematic, the architecture figure and the per-recording reconstruction table are
+% NOT gated: a paper about nine modules needs its schematic and its network in every
+% build, and the reconstruction spread is evidence for a claim made in the text.
+% \ifcompact is
 % the one that removes argument -- two sections, and the long form of the root-cause
 % analysis -- so it is a separate switch and is documented in README.md.
 \newif\iffull
@@ -434,6 +437,7 @@ Section~\ref{sec:rootcause} reports what the alternative costs, and why we regar
 this as the single most consequential design decision in the predictor.
 
 \subsubsection{Architecture.}
+Fig.~\ref{fig:architecture} shows the network and the inference path around it.
 Two pointwise encoders map observed geometry and the noisy candidate into a latent
 space. A transformer~\cite{vaswani2017attention} attends along the temporal axis
 independently per point, with
@@ -468,16 +472,18 @@ of Section~\ref{sec:uncertainty}. A single scalar $\alpha_k$ per horizon, fitted
 least squares on \calibWindows{} training-segment windows only, corrects the
 magnitude of the model's contribution at inference.
 
-\iffull
-\begin{figure}[t]\centering
-\includegraphics[width=0.82\textwidth]{figures/architecture.png}
-\caption{One forward pass of the conditional denoiser (left) and the inference and
-evaluation path that consumes its checkpoint (right). The horizon embedding is
-injected into \emph{both} branches: without it a single context window carries three
-mutually inconsistent targets, and the objective is not well posed.}
+% A float page of its own: drawn as one 1620-pixel plate, the schematic set at
+% \textwidth puts its labels under 3 pt. Split into its two halves and stacked, each
+% half is twice the size. Both PNGs come from presentation/arch_svg.py --plates.
+\begin{figure}[p]\centering
+\includegraphics[width=0.68\textwidth]{figures/architecture_m5.png}\\[2mm]
+\includegraphics[width=0.722\textwidth]{figures/architecture_m6.png}
+\caption{Top: one forward pass of the conditional denoiser (M5). The context is the
+last \ctxWindow{} frames in the form of Eq.~\ref{eq:ctx}, the candidate is the noisy
+residual of Eq.~\ref{eq:residual}, and the horizon is injected into both branches.
+Bottom: the inference and evaluation path (M6) that consumes the frozen checkpoint.}
 \label{fig:architecture}
 \end{figure}
-\fi
 
 % ============================================================================
 \section{Experimental Setup}

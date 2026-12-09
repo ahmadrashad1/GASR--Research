@@ -63,7 +63,10 @@ tables.
 `build.sh` reruns `make_figures.py` when matplotlib is importable and otherwise keeps
 the committed PDFs.
 
-`architecture.png` is a diagram, not a result, and is committed as-is. The **pipeline
+`architecture_m5.png` and `architecture_m6.png` are a diagram, not a result: the two
+halves of the network schematic, written by `presentation/arch_svg.py --plates`, and
+stacked on a float page of their own. `architecture.png` is the same drawing as a
+single plate; this manuscript no longer uses it (the IEEE version keeps its own copy). The **pipeline
 schematic is drawn in TikZ inside `main.tex`**, not as an image file, so it needs no
 matplotlib and no external asset — edit the figure where it is used.
 
@@ -73,31 +76,34 @@ Three builds from one source. Check the call for papers: some venues count refer
 in the limit, some do not.
 
 ```latex
-\compacttrue    % default — 18 pages = 14 body + 4 references.  The submission
-\compactfalse   % 20 pages = 16 + 4.  Adds cost-of-inference and failure-localisation
-\fulltrue       % 23 pages.  Everything, for arXiv or the project report
+\compacttrue    % default — 19 pages = 15 body + 4 references.  The submission
+\compactfalse   % 21 pages = 17 + 4.  Adds cost-of-inference and failure-localisation
+\fulltrue       % 24 pages (23 without the endoscopic-frame figures).  Everything
 ```
 
 **These grew on 30 November 2026** when the paper was re-balanced to cover all nine
 modules: 24 references became 44, the pipeline schematic was promoted out of the
 `\iffull` gate, reconstruction got a real results subsection, and the demonstrator got
-a paragraph. The default build is **14 pages of body plus 4 of references.**
+a paragraph. **On 9 December 2026** the corrected architecture figure was promoted out
+of the gate as well, on a page of its own, which added exactly one page. The default
+build is now **15 pages of body plus 4 of references**, with the body ending about
+two-thirds of the way down page 16.
 
-That fits a 15-page limit **that excludes references**, which is what MIUA appears to
-count — its abstract track is specified as "up to 3 pages excluding references", so
-exclusion is the house convention. If a venue counts references in the limit, 18 does
-not fit and roughly three pages have to go; the cheapest cuts, in order, are §5.3
-(errors in pixels, ~0.6 pp), the per-recording reconstruction table (~0.35 pp), and
-then references, which defeats the purpose. **Confirm the rule before trimming
+That is about 0.7 page **over** a 15-page limit that excludes references, which is
+what MIUA appears to count — its abstract track is specified as "up to 3 pages
+excluding references", so exclusion is the house convention. The cheapest cuts that
+bring it back, in order, are §5.3 (errors in pixels, ~0.6 pp) and the per-recording
+reconstruction table (~0.35 pp). If a venue counts references in the limit, roughly
+four pages have to go. **Confirm the rule before trimming
 anything.**
 
 `\iffull` only ever adds **evidence**: each item it restores is a table or figure
 whose numbers the shorter builds already state in their text — the positioning table,
 the rollout table, the before/after representation table, the two Module 8 study
-tables, the architecture diagram, and the two figures drawn over real endoscopic
-frames. The **pipeline schematic and the per-recording reconstruction table are no
-longer gated**: a paper about nine modules needs its schematic in every build, and the
-reconstruction spread is evidence for a claim the text makes.
+tables, and the two figures drawn over real endoscopic frames. The **pipeline
+schematic, the architecture figure and the per-recording reconstruction table are not
+gated**: a paper about nine modules needs its schematic and its network in every
+build, and the reconstruction spread is evidence for a claim the text makes.
 
 `\ifcompact` is the one that removes **argument**, which is why it is a separate
 switch: it drops the cost-of-inference and failure-localisation sections and
