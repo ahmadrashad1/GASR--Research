@@ -1,0 +1,520 @@
+\chapter{Proposed Approach}
+\label{ch:approach}
+
+\section{System Architecture}
+\label{sec:architecture}
+
+The system is nine modules. The first four turn a recording into supervised training
+data without using a label; the fifth and sixth learn and query the deformation
+model; the last three evaluate it, make it visible, and test the claims the earlier
+stages support.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}P{0.055\textwidth}P{0.215\textwidth}XP{0.17\textwidth}@{}}
+\toprule
+& \textbf{Module} & \textbf{What it does} & \textbf{Output}\\
+\midrule
+M1 & Video preprocessing & Frame extraction, blur rejection, tool masking, depth
+     priors~\cite{yang2024depthanythingv2} & Frames, masks, depth\\
+M2 & 4D Gaussian reconstruction & EndoGaussian~\cite{liu2024endogaussian}: static
+     field plus deformation network & Deformable Gaussian field\\
+M3 & 4D geometry extraction & \numAnchors{} anchors propagated through the
+     deformation field, identity preserved & Per-frame trajectory\\
+M4 & Self-supervised windowing & Sliding windows of \ctxWindow{} frames, targets at
+     $k\in\{\predSteps\}$, Savitzky--Golay smoothing~\cite{savitzky1964smoothing}
+     & \numTrainWindows{} train, \numValWindows{} val\\
+M5 & Conditional diffusion model & \numParams{}-parameter denoiser,
+     v-prediction~\cite{salimans2022progressive}, Min-SNR~\cite{hang2023minsnr}
+     & Trained checkpoint\\
+M6 & Prediction and evaluation & DDIM sampling~\cite{song2021ddim}, rollout,
+     uncertainty, calibration & Metrics, forecasts\\
+M7 & Baseline comparison & \nMethods{} methods on identical held-out windows, paired statistics
+     & Ranked comparison\\
+M8 & Hyperparameter study & Inference cost, context length, ablations & Sensitivity
+     tables\\
+M9 & Demonstrator export & Self-contained clinical viewer, local inference server
+     & Deliverable artefacts\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent A tenth module holds the three evaluations added in response to reviewer
+and panel pressure: image-space validation, leave-one-recording-out, and a public
+benchmark. The first has been run and is reported in Section~\ref{sec:imagespace};
+the other two are specified and are discussed in Section~\ref{sec:limits}.
+
+Figure~\ref{fig:pipeline} draws the same modules as a data flow: what each one hands
+to the next, where the labels for training come from, and where the measured results
+leave the pipeline.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{0.97\textwidth}{!}{\input{sections/diagrams/pipeline}}
+    \caption{\textit{System architecture. The first four modules turn a recording into
+    training data with no label of any kind; Module~5 learns from it and Module~6
+    queries the trained model; Modules~7 to~10 evaluate, show and validate what it
+    predicts. Every measured figure leaves the pipeline as a result file, from which
+    this report, the manuscript and the decks are all generated.}}
+    \label{fig:pipeline}
+\end{figure}
+
+\section{Module 1 --- Video preprocessing}
+\label{sec:m1}
+
+Each recording is decoded to frames at native rate. Three operations follow.
+\emph{Blur rejection} discards frames whose variance of Laplacian falls below a
+threshold, since motion-blurred frames corrupt both reconstruction and the
+trajectory extracted from it. \emph{Tool masking} segments surgical instruments so
+that reconstruction is not asked to explain a rigid steel object as deforming
+tissue. \emph{Monocular depth} from Depth Anything
+V2~\cite{yang2024depthanythingv2} supplies the geometric prior that a single camera
+cannot provide.
+
+\begin{honest}{Blur rejection introduces a known correctness defect.}
+Discarding frames makes the surviving frames unevenly spaced in real time, yet every
+module downstream treats consecutive trajectory entries as a uniform time step. Our
+own attempt to recover true timing succeeded on \timingVerified{} of
+\timingTotal{} recordings. The defect is recorded here, in
+Section~\ref{sec:limits}, and in the code at the point where it matters.
+\end{honest}
+
+\section{Module 2 --- Dynamic 4D Gaussian reconstruction}
+\label{sec:m2}
+
+Reconstruction uses EndoGaussian~\cite{liu2024endogaussian}: a static set of 3D
+Gaussians carrying position, covariance, opacity and colour, paired with a
+deformation network that maps a Gaussian's canonical position and a time value to a
+positional offset. Training is photometric against the masked frames with the depth
+prior as regularisation, over 20{,}000 iterations.
+
+The stage's purpose in this project is narrower than it looks. We do not need a
+publishable reconstruction; we need geometry stable enough that a point tracked
+through it describes tissue motion rather than optimisation noise. Section
+\ref{sec:recon} reports what we obtained and why it is not comparable with
+published benchmark figures.
+
+\section{Module 3 --- 4D geometry extraction}
+\label{sec:m3}
+
+A reconstruction is a field, not a trajectory. Module 3 converts one into the other.
+\numAnchors{} anchor points are selected in the canonical frame by farthest-point
+sampling over the Gaussian centres, which spreads them across the tissue surface
+rather than clustering them where Gaussians happen to be dense. Each anchor is then
+propagated through the deformation network at every timestep.
+
+The critical property is \textbf{identity preservation}: anchor $i$ at frame $t$ and
+anchor $i$ at frame $t+1$ are the same piece of tissue, because both are the same
+canonical point evaluated at two times. This is what makes Mean Point Error
+meaningful and is the reason our metric can detect an error that Chamfer Distance
+would hide.
+
+\section{Module 4 --- Self-supervised deformation sequences}
+\label{sec:m4}
+
+The trajectory is cut into sliding windows: \ctxWindow{} frames of context, with
+targets taken at horizons $k\in\{\predSteps\}$ frames beyond the window's end. The
+label is simply the recording's own future, which is what makes the method
+self-supervised.
+
+Two processing steps matter. \emph{Adaptive temporal smoothing}
+(Savitzky--Golay~\cite{savitzky1964smoothing}, order
+2, window selected per recording) suppresses per-frame reconstruction jitter while
+preserving genuine motion. \emph{Displacement equalisation} divides each
+recording's targets by that recording's own displacement scale, so a recording with
+large motion does not dominate the loss. The split is \valFrac\,\% validation by
+time --- the last fifth of each recording, never a random shuffle, because adjacent
+windows overlap and a shuffle would leak the answer. The result is
+\numTrainWindows{} training and \numValWindows{} validation windows over
+\totalFrames{} frames.
+
+Figure~\ref{fig:window} shows one window. Panel~(a) places it in its recording and
+against the split; panel~(b) shows the residual target Module~5 is trained on, which
+Section~\ref{sec:mathmodel} defines.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{sections/diagrams/window}}
+    \caption{\textit{One self-supervised training window. (a)~\ctxWindow{} frames of
+    context and targets one to three frames beyond them, cut from the training
+    segment of one recording; the held-out tail is never shuffled into training,
+    because adjacent windows overlap. (b)~Schematic of the target for one coordinate
+    of one anchor: constant velocity extends the last two observed frames, and the
+    model predicts the residual from that line to the true future position.}}
+    \label{fig:window}
+\end{figure}
+
+\section{Module 5 --- Conditional diffusion model}
+\label{sec:m5}
+
+\subsection{What the model is asked to produce}
+
+Given the geometry of \numAnchors{} points across the recent context and a requested
+horizon $k$, the model produces the displacement of every point from its
+constant-velocity extrapolation to its true position $k$ frames ahead. Predicting
+the \emph{residual} rather than the position is deliberate: it moves the degenerate
+solution --- what the model gets for emitting zero --- from the static baseline up
+to constant velocity, so a lazy model is already a reasonable one and the learned
+part is pure gain.
+
+\subsection{Architecture}
+
+The denoiser has \numParams{} parameters. Two independent pointwise encoders map
+each point into a 512-dimensional description, one for the observed context and one
+for the noisy candidate. The context is the last \ctxWindow{} frames, and each point
+in it is given as its motion relative to the most recent frame together with that
+frame's position, not as bare coordinates: a single frame of motion is under one
+per cent of the coordinate values, too small for an encoder reading positions to
+resolve. A three-layer transformer~\cite{vaswani2017attention} then attends along
+the \emph{time} axis for each point separately, with the point index folded into the
+batch dimension, so attention models how one piece of tissue has been moving rather
+than how points relate spatially. The per-point summary is taken
+from the most recent frame rather than averaged, on the reasoning that for
+near-future prediction the latest frame is the most informative and attention has
+already let it absorb the earlier ones. Two cross-attention stages running in
+opposite directions fuse the two representations, and a three-layer head decodes
+the fused state into per-point motion.
+
+A learned \textbf{horizon embedding} is injected into both branches. Without it a
+single model cannot distinguish a one-frame from a three-frame request, and must
+average over horizons. Figure~\ref{fig:architecture} shows one forward pass.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figures/architecture_m5.png}
+    \caption{\textit{One forward pass of the conditional denoiser (Module 5). The
+    context branch (left) reads the last \ctxWindow{} frames, each point as its motion
+    since the latest frame plus its position; the candidate branch (right) reads the
+    noisy residual to constant velocity. The horizon embedding is injected into
+    \emph{both} branches: without it a single context window carries three mutually
+    inconsistent targets and the objective is not well posed.}}
+    \label{fig:architecture}
+\end{figure}
+
+\subsection{Generative formulation}
+
+Diffusion uses a cosine schedule~\cite{nichol2021improved} over 500 steps with the
+velocity parameterisation~\cite{salimans2022progressive}. Velocity prediction is
+not a stylistic choice: at the displacement scale of this data, noise prediction is
+numerically ill-conditioned. The loss combines a Min-SNR-weighted~\cite{hang2023minsnr}
+velocity term with an auxiliary direct term on the recovered signal. Optimisation is
+AdamW~\cite{loshchilov2019adamw} with an exponential moving average of the weights,
+trained to epoch \ckptEpoch{}.
+
+\section{Module 6 --- Prediction, rollout and uncertainty}
+\label{sec:m6}
+
+Inference is DDIM~\cite{song2021ddim} with \ddimSteps{} steps, averaging
+\ddimSamples{} sampled trajectories into one prediction. Averaging is principled
+rather than cosmetic: the metric scores a point prediction, and the mean of the
+conditional distribution is what minimises it, so scoring a lone random draw would
+charge the model an error penalty it does not owe.
+
+Three outputs come from this module beyond the headline prediction. \emph{Rollout}
+feeds predictions back as context to reach a \rolloutHorizon{}-step horizon.
+\emph{Uncertainty} draws \numHypotheses{} futures from one context window and takes
+their spread. \emph{Calibration} fits a per-horizon scale factor correcting a
+systematic magnitude bias. Figure~\ref{fig:inference} shows the path from the
+trained checkpoint to the reported metrics.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{figures/architecture_m6.png}
+    \caption{\textit{The inference and evaluation path (Module 6), which loads the
+    trained checkpoint and trains nothing. A replay check (QT0) verifies the held-out
+    context against Module 4 before any prediction; \ddimSteps{} DDIM steps then
+    denoise the residual, which is scaled by the per-horizon calibration factor and
+    added to the constant-velocity base.}}
+    \label{fig:inference}
+\end{figure}
+
+\section{Module 7 --- Baseline comparison}
+\label{sec:m7}
+
+Eleven methods are compared on identical held-out windows, through identical
+metric code, each reported at its best-validation checkpoint. They span closed-form
+baselines (zero motion, constant velocity, constant acceleration, linear fit,
+Kalman filter~\cite{kalman1960filter}) and learned ones (MLP,
+GRU~\cite{cho2014gru}, LSTM~\cite{hochreiter1997lstm},
+PointLSTM~\cite{fan2019pointrnn}, a deterministic transformer, and our model).
+
+The five learned baselines share one training protocol: the same inputs (context
+relative to the last observed frame, plus the horizon), the same displacement
+target, AdamW on a cosine schedule, a shared hidden width of 256 for the MLP and
+recurrent baselines, batch size 32 and a budget of \baselineEpochs{} epochs. Our model is \emph{not} retrained under that protocol: it is loaded from
+its own Module~5 training to epoch \ckptEpoch{} and evaluated on the same windows
+through the same metric code. Section~\ref{sec:accuracy} states what that
+asymmetry means for the comparison.
+Because the \numValWindows{} windows come from \nRecordings{} recordings and are not
+independent, significance is computed \emph{paired across recordings} with an exact
+Wilcoxon signed-rank test~\cite{wilcoxon1945} and Holm--Bonferroni
+correction~\cite{holm1979}.
+
+
+\section{Modules 8 and 9 --- Sensitivity and demonstrator}
+\label{sec:m89}
+
+Module 8 measures what the configuration costs: inference step and sample counts
+against accuracy, and context-window length. Module 9 exports a self-contained
+clinical demonstrator --- a single HTML file that opens from the filesystem with no
+server, no installation and no network --- and a local inference server that runs
+the same checkpoint the paper reports.
+
+Figure~\ref{fig:sequence} traces one live prediction through that server. The page
+signs in once and receives a session cookie. Each request then names an origin $t$
+in the held-out tail and a horizon $k$, and the server refuses it without a valid
+session. Otherwise the engine takes the last \ctxWindow{} frames before $t$ as
+context, samples the residual by DDIM and adds it, calibrated, to the
+constant-velocity reference --- exactly as Algorithm~\ref{alg:infer} does --- and
+returns the prediction together with the constant-velocity reference and the true
+future for comparison. The server binds to the local machine only, and if it is not
+running the page falls back to the exported data and keeps working.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{sections/diagrams/sequence}}
+    \caption{\textit{Sequence of one live prediction through the local inference
+    server. $H$ is the number of stochastic hypotheses requested for the uncertainty
+    estimate; with $H=0$ the last step is skipped and no spread is returned.}}
+    \label{fig:sequence}
+\end{figure}
+
+\section{Mathematical model}
+\label{sec:mathmodel}
+
+\subsection{Notation and the prediction target}
+
+Let $G_t \in \mathbb{R}^{N \times 3}$ be the positions of the $N = \numAnchors{}$
+tracked anchors at frame $t$, and let $W = \ctxWindow{}$ be the context length. For
+a window ending at $t$ and a horizon $k \in \{\predSteps\}$, constant-velocity
+extrapolation gives the reference
+\[
+\widehat{G}^{\,\mathrm{cv}}_{t+k} \;=\; G_t \;+\; k\,(G_t - G_{t-1}),
+\]
+and the quantity the model predicts is the residual to it,
+\[
+y \;=\; G_{t+k} \;-\; \widehat{G}^{\,\mathrm{cv}}_{t+k} \;\in\; \mathbb{R}^{N\times 3}.
+\]
+Emitting $y = 0$ therefore reproduces constant velocity exactly, so the degenerate
+solution is already a competent baseline and every unit of learned signal is gain
+over it rather than gain over doing nothing.
+
+\subsection{Conditioning}
+
+The context tensor fed to the encoder is motion relative to the most recent observed
+frame, rescaled to unit variance, concatenated with that frame's absolute position
+retained as a separate anchor:
+\[
+c_w \;=\; \big[\,(G_{t-W+w} - G_t)\cdot s_c \;\big\|\; G_t\,\big],
+\qquad w = 1,\dots,W.
+\]
+The first term is the quantity to be reasoned about; the second keeps spatially
+varying deformation representable. Section~\ref{sec:defect} explains why this
+decomposition, and not the absolute coordinates it replaced, is what makes the
+model work at all. Alongside $c$, the denoiser receives a learned horizon embedding
+$e(k)$ injected into both branches.
+
+\subsection{Diffusion process and objective}
+
+The forward process corrupts the residual with Gaussian noise under a cosine
+schedule~\cite{nichol2021improved} $\{\bar\alpha_\tau\}_{\tau=1}^{T}$, $T=500$:
+\[
+y_\tau \;=\; \sqrt{\bar\alpha_\tau}\,y_0 \;+\; \sqrt{1-\bar\alpha_\tau}\,\epsilon,
+\qquad \epsilon \sim \mathcal{N}(0, I).
+\]
+Rather than predict $\epsilon$, the network $v_\theta$ predicts the
+velocity~\cite{salimans2022progressive}
+\[
+v \;=\; \sqrt{\bar\alpha_\tau}\,\epsilon \;-\; \sqrt{1-\bar\alpha_\tau}\,y_0 ,
+\]
+which stays well-conditioned where $\epsilon$-prediction degenerates --- and at a
+displacement scale of order $4\times10^{-3}$ it does degenerate. The training
+objective combines a Min-SNR-weighted~\cite{hang2023minsnr} velocity term with an
+auxiliary term on the signal $\hat{y}_0$ recovered from the predicted velocity:
+\[
+\mathcal{L}(\theta) \;=\;
+  \mathbb{E}_{\tau,\epsilon}\Big[\,
+    w_\tau \big\lVert v_\theta(y_\tau, c, e(k), \tau) - v \big\rVert_2^2
+    \;+\; \lambda \big\lVert \hat{y}_0(\theta) - y_0 \big\rVert_2^2
+  \Big],
+\qquad
+w_\tau = \frac{\min(\mathrm{SNR}_\tau, \gamma)}{\mathrm{SNR}_\tau + 1},
+\]
+with $\mathrm{SNR}_\tau = \bar\alpha_\tau / (1-\bar\alpha_\tau)$, $\gamma = 5$ and
+$\lambda = 0.1$. The denominator is $\mathrm{SNR}_\tau + 1$ rather than
+$\mathrm{SNR}_\tau$ because that is the Min-SNR form for a velocity target; the
+$\mathrm{SNR}_\tau$ form applies to noise prediction. The weight $w_\tau$ stops easy
+high-noise timesteps from dominating the gradient; without it the model spends its
+capacity on the part of the schedule where the answer is approximately zero.
+
+\subsection{Evaluation metric}
+
+Because Module~3 preserves point identity, each predicted point can be scored
+against \emph{its own} future. Mean Point Error over a set of $M$ evaluated windows
+is
+\[
+\mathrm{MPE} \;=\; \frac{1}{MN}\sum_{m=1}^{M}\sum_{i=1}^{N}
+  \big\lVert \hat{G}^{(m)}_{t+k,\,i} - G^{(m)}_{t+k,\,i} \big\rVert_2 .
+\]
+Chamfer Distance~\cite{fan2017pointset}, the usual metric for point sets, instead
+matches each predicted point to its nearest neighbour in the target,
+\[
+\mathrm{CD} \;=\; \frac{1}{N}\sum_{i}\min_{j}\lVert \hat{g}_i - g_j\rVert_2^2
+            \;+\; \frac{1}{N}\sum_{j}\min_{i}\lVert \hat{g}_i - g_j\rVert_2^2 ,
+\]
+and so cannot distinguish a correct prediction from a correctly-shaped permutation
+of one. Both are reported throughout; MPE is the headline because it is the stricter
+of the two and only our representation makes it computable.
+
+\subsection{Uncertainty}
+
+The headline prediction is sampled deterministically (DDIM with $\eta = 0$). The
+uncertainty estimate instead draws $H = \numHypotheses{}$ futures
+$\{\hat G^{(h)}\}$ from the same context window with fully stochastic sampling
+($\eta = 1$, ancestral), so that the draws differ in the way the model's
+conditional distribution actually differs. Their per-point spread is
+\[
+\sigma_i \;=\; \Big(\tfrac{1}{H-1}\textstyle\sum_{h=1}^{H}
+  \big\lVert \hat G^{(h)}_i - \bar{G}_i \big\rVert_2^2 \Big)^{1/2},
+\qquad \bar{G}_i = \tfrac{1}{H}\textstyle\sum_h \hat G^{(h)}_i ,
+\]
+and its mean over the $N$ points is the confidence reported for that window. The
+calibration figure of Section~\ref{sec:uncertainty} is the Pearson correlation,
+across held-out windows at $k=1$, between this per-window spread and the error the
+model actually makes on the same window. No deterministic method in the comparison
+has an analogue of $\sigma$, because a single forward pass produces a single answer
+and nothing to take a spread over.
+
+\section{Algorithms}
+\label{sec:algo}
+
+\begin{algorithm}[htbp]
+\caption{\textit{Training the conditional deformation denoiser (Module~5)}}
+\label{alg:train}
+\SetAlgoLined
+\KwIn{\textit{Anchor trajectories $\{G_t\}$ per recording; horizons $K=\{\predSteps\}$;
+      context length $W=\ctxWindow{}$}}
+\KwOut{\textit{Denoiser weights $\theta$ and their exponential moving average}}
+
+\textbf{Build windows:} \textit{slide over each recording; hold out the last
+\valFrac\,\% of each by time, never by shuffle}\;
+\textbf{Equalise:} \textit{divide each recording's targets by its own displacement
+scale}\;
+\textbf{Initialise:} \textit{$\theta$ at random; EMA $\leftarrow \theta$; AdamW}\;
+
+\For{\textit{epoch $= 1$ \KwTo \ckptEpoch{}}}{
+  \ForEach{\textit{minibatch of windows}}{
+    \textit{Read each window's horizon $k \in K$, fixed when Module~4 built the
+            window}\;
+    \textit{Form the constant-velocity reference and the residual target $y_0$}\;
+    \textit{Build the relative context $c$ as in Section~\ref{sec:mathmodel}}\;
+    \textit{Sample a timestep $\tau \sim \mathcal{U}(1,T)$ and noise
+            $\epsilon \sim \mathcal{N}(0,I)$}\;
+    \textit{Corrupt: $y_\tau \leftarrow \sqrt{\bar\alpha_\tau}y_0 +
+            \sqrt{1-\bar\alpha_\tau}\,\epsilon$}\;
+    \textit{Predict $v_\theta(y_\tau, c, e(k), \tau)$ and accumulate the
+            Min-SNR-weighted loss with its auxiliary term}\;
+    \textit{Step AdamW; update the EMA weights}\;
+  }
+  \textit{Evaluate on the held-out split; checkpoint weights, optimiser, scheduler,
+          EMA, RNG state and the dataset fingerprint}\;
+}
+\textbf{Gate:} \textit{run the \numQualityTests{} release tests on the full
+held-out set and record each verdict in a result file}\;
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{\textit{Prediction with calibrated uncertainty (Module~6)}}
+\label{alg:infer}
+\SetAlgoLined
+\KwIn{\textit{Observed geometry $G_{t-W+1..t}$; horizon $k$; sample count
+      $S=\ddimSamples{}$; hypothesis count $H=\numHypotheses{}$}}
+\KwOut{\textit{Predicted geometry $\hat{G}_{t+k}$ and a confidence $\sigma$}}
+
+\textit{Build the relative context $c$ and the horizon embedding $e(k)$}\;
+\textit{Compute the constant-velocity reference
+        $\widehat{G}^{\,\mathrm{cv}}_{t+k}$}\;
+
+\For{\textit{$s = 1$ \KwTo $S$}}{
+  \textit{Draw $y^{(s)}_T \sim \mathcal{N}(0,I)$}\;
+  \For{\textit{$\tau = T$ \KwTo $1$ over \ddimSteps{} DDIM steps}}{
+    \textit{$y^{(s)} \leftarrow$ deterministic DDIM update ($\eta = 0$) from
+            $v_\theta(y^{(s)}, c, e(k), \tau)$}\;
+  }
+}
+\textit{$\bar{y} \leftarrow$ mean of $\{y^{(s)}\}$ \quad(the mean, not one draw,
+        is what minimises the point metric)}\;
+\textit{Apply the per-horizon magnitude calibration $\alpha_k$ fitted on training
+        windows only}\;
+\textit{$\hat{G}_{t+k} \leftarrow \widehat{G}^{\,\mathrm{cv}}_{t+k} +
+        \alpha_k\,\bar{y}$}\;
+
+\textit{Draw $H$ further futures with stochastic sampling ($\eta = 1$) and set
+        $\sigma \leftarrow$ their mean per-point spread}\;
+\Return{\textit{$\hat{G}_{t+k}$, $\sigma$}}\;
+\end{algorithm}
+
+
+\section{The representation defect, and its repair}
+\label{sec:defect}
+
+The most instructive result of this project is a failure, and reporting it is more
+useful than reporting the fix alone.
+
+\subsection{Symptom}
+
+The first fully trained model was evaluated in Module 7 and placed \textbf{8th of
+\nMethods{}}, at \oldGainStatic\,\% against the zero-motion baseline. It was not
+merely inaccurate: it tracked the static baseline to within 2\,\% at every horizon,
+matching it to the fourth decimal place at one and two frames ahead. A model that merely needed more capacity or
+more epochs does not do that. A model that has \emph{collapsed to the conditional
+mean} does exactly that.
+
+\subsection{Investigation}
+
+The deficit was flat in $k$, which rules out a scale error --- a magnitude
+mis-calibration would grow with horizon. Directional analysis showed the model had
+learned direction (cosine similarity \cosOne{} at $k=1$) while contributing nothing
+to magnitude. So the information was reaching the network; the network was unable
+to act on it.
+
+\subsection{Root cause}
+
+The context encoder was being fed \textbf{absolute coordinates}. In a scene
+normalised to $[-1,1]$, one frame of tissue displacement has a standard deviation of
+roughly $4\times10^{-3}$ --- under 1\,\% of the magnitude of the tensor carrying it.
+A pointwise encoder spends its capacity describing \emph{where each point is},
+and the transformer is then asked to difference tokens that agree to three
+significant figures. The quantity to be predicted was being presented as a rounding
+error on the quantity presenting it.
+
+\subsection{Repair}
+
+All four affected modules now feed the encoder \textbf{motion relative to the most
+recent frame, at unit variance}, retaining the absolute frame as a separate anchor
+so that spatially varying deformation stays representable:
+\[
+c_w = \big[\,(G_{t-W+w} - G_t)\cdot s_c \;\big\|\; G_t\,\big]
+\]
+The model retrained once under this representation recovered both components:
+cosine \cosOne{} \emph{and} magnitude ratio \magRatioOne{} at $k=1$, against a
+magnitude ratio near zero before. It moved from 8th of \nMethods{} to
+\oursRank{}.
+
+\begin{honest}{The lesson generalises past this project.}
+No amount of tuning would have found this. The architecture, the loss, the schedule
+and the optimiser were all reasonable and all irrelevant --- the defect was in what
+the network was shown. The diagnostic that mattered was decomposing the error into
+direction and magnitude separately, because a single aggregate metric reports
+``bad'' for both a capacity problem and a representation problem, and the remedies
+have nothing in common.
+\end{honest}
+
+\section{Reproducibility and engineering practice}
+\label{sec:repro}
+
+Training runs across interrupted cloud sessions, so checkpointing carries optimiser,
+scheduler, EMA and RNG state, and a data fingerprint that refuses to resume a run
+against a changed dataset. Results are written as JSON by the pipeline itself, and
+the manuscript, this report and the presentation decks all read their numbers from
+those files through one generator. No measured figure is typed into any document by
+hand: if it is not in a result file, it does not appear.

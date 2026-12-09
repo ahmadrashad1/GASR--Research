@@ -1,0 +1,71 @@
+% How Module 4 builds one self-supervised training window, and what Module 5 is
+% asked to predict from it. Panel (b) is schematic: one coordinate of one anchor,
+% drawn to show the construction, not measured data. Fills follow the template's
+% tikz-uml defaults: blue!20 for what the model sees, yellow!20 for what it predicts.
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]}]
+  % ---------------- (a) the window on the frame axis -----------------------
+  \begin{scope}
+    \node[font=\small\bfseries] at (-0.9, 1.65) {(a)};
+    % the recording, split by time
+    \draw[fill=blue!20]   (0, 1.45)     rectangle (10.88, 1.85);
+    \draw[fill=yellow!20] (10.88, 1.45) rectangle (13.6, 1.85);
+    \node[font=\footnotesize] at (5.44, 1.65)  {training segment, first 80\,\%};
+    \node[font=\footnotesize] at (12.24, 1.65) {held out, \valFrac\,\%};
+    \node[font=\footnotesize\itshape, anchor=west] at (0, 2.15)
+         {one recording, split by time and never shuffled};
+
+    % frames of one window
+    \foreach \i/\lab in {0/{t{-}31}, 1/{t{-}30}, 3/{t{-}2}, 4/{t{-}1}, 5/{t}} {
+      \draw[fill=blue!20] (\i*1.15, 0) rectangle ++(1.0, 0.75);
+      \node at (\i*1.15+0.5, 0.375) {$\lab$};
+    }
+    \node at (2*1.15+0.5, 0.375) {$\cdots$};
+    \foreach \i/\lab in {6/{t{+}1}, 7/{t{+}2}, 8/{t{+}3}} {
+      \draw[fill=yellow!20, dashed] (\i*1.15+0.35, 0) rectangle ++(1.0, 0.75);
+      \node at (\i*1.15+0.85, 0.375) {$\lab$};
+    }
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+         (0, -0.12) -- (5*1.15+1.0, -0.12)
+         node[midway, below=7pt, align=center, font=\footnotesize]
+         {context: $W=\ctxWindow{}$ frames, given as motion relative\\
+          to the last frame $G_t$, plus $G_t$ itself as an anchor};
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+         (6*1.15+0.35, -0.12) -- (8*1.15+1.35, -0.12)
+         node[midway, below=7pt, align=center, font=\footnotesize]
+         {targets at $k\in\{\predSteps\}$:\\the recording's own future};
+  \end{scope}
+
+  % ---------------- (b) the residual target ---------------------------------
+  \begin{scope}[yshift=-6.4cm, xscale=1.5, yscale=1.6]
+    \node[font=\small\bfseries] at (-0.6, 2.75) {(b)};
+    \draw[->] (-0.3, 0) -- (5.6, 0) node[right] {frame};
+    \draw[->] (-0.3, 0) -- (-0.3, 2.75);
+    \node[anchor=west, font=\footnotesize] at (-0.25, 2.75) {one coordinate of one anchor};
+    \foreach \x/\lab in {0/{t{-}2}, 1/{t{-}1}, 2/{t}, 3/{t{+}1}, 4/{t{+}2}, 5/{t{+}3}} {
+      \draw (\x, 0.05) -- (\x, -0.05) node[below] {$\lab$};
+    }
+    % constant-velocity reference through the last two observed frames
+    \draw[dashed, thick] (1, 0.8) -- (5, 2.4);
+    % residual arrows, from the reference down to the truth
+    \foreach \x/\y in {3/1.42, 4/1.58, 5/1.66} {
+      \draw[->, thick] (\x, 0.4*\x + 0.4 - 0.07) -- (\x, \y + 0.07);
+    }
+    \foreach \x/\y in {3/1.6, 4/2.0, 5/2.4} {
+      \draw[thick, fill=white] (\x, \y) circle (2.6pt);
+    }
+    \foreach \x/\y in {3/1.42, 4/1.58, 5/1.66} {
+      \draw[thick, fill=yellow!20] (\x, \y) circle (2.6pt);
+    }
+    % observed geometry
+    \draw[thick] (0, 0.35) -- (1, 0.8) -- (2, 1.2);
+    \foreach \x/\y in {0/0.35, 1/0.8, 2/1.2} { \draw[thick, fill=blue!20] (\x, \y) circle (2.6pt); }
+
+    \node[anchor=west, font=\footnotesize] at (5.15, 2.4)
+         {reference $\widehat G^{\,\mathrm{cv}}_{t+k} = G_t + k\,(G_t - G_{t-1})$};
+    \node[anchor=west, font=\footnotesize] at (5.15, 2.03)
+         {target $y = G_{t+k} - \widehat G^{\,\mathrm{cv}}_{t+k}$ (arrows)};
+    \node[anchor=west, font=\footnotesize] at (5.15, 1.62)
+         {true future $G_{t+k}$};
+    \node[anchor=east, font=\footnotesize] at (1.85, 1.35) {observed $G$};
+  \end{scope}
+\end{tikzpicture}

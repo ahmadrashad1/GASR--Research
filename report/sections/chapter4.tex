@@ -1,0 +1,587 @@
+\chapter{Experiments and Results}
+\label{ch:results}
+\label{sec:results}
+
+Every number in this chapter is read from a result file written by the pipeline.
+The build script regenerates them from \texttt{results/} on each compilation, so
+this chapter cannot drift from the measurements behind it.
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\begin{table}[htbp]
+\centering
+\caption{\textit{Experimental setup.}}
+\label{tab:setup}
+\small
+\begin{tabularx}{\textwidth}{@{}P{0.26\textwidth}X@{}}
+\toprule
+Corpus & \numVideos{} monocular laparoscopic recordings, \totalFrames{} frames\\
+Tracked geometry & \numAnchors{} anchor points per frame, identity preserved\\
+Windows & \numTrainWindows{} training, \numValWindows{} validation
+          (\valFrac\,\% by time, seed \dataSeed{})\\
+Horizons & $k\in\{\predSteps\}$ frames\\
+Model & \numParams{} parameters, checkpoint at epoch \ckptEpoch{}\\
+Inference & DDIM, \ddimSteps{} steps, \ddimSamples{} samples averaged\\
+Hardware & NVIDIA T4 (Google Colab)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Evaluation Metrics}
+\label{sec:metrics}
+
+Each metric was chosen to answer one question, and the choice is justified against
+the alternative a reader would expect.
+
+\begin{description}[leftmargin=0pt, style=nextline]
+\item[Mean Point Error (headline).] The mean Euclidean distance between each
+predicted anchor and \emph{its own} true future position
+(Section~\ref{sec:mathmodel}). It is the strictest available geometric metric and is
+only computable because Module~3 preserves identity. Lower is better; units are
+normalised scene units.
+
+\item[Chamfer Distance (reported alongside).] The standard point-set
+metric~\cite{fan2017pointset}. It is reported so that our figures can be read
+against the literature's convention, but it is not the headline, because it matches
+each point to its nearest neighbour and so cannot detect a prediction with the right
+shape and the wrong correspondence.
+
+\item[Paired significance.] The \numValWindows{} held-out windows come from
+\nRecordings{} recordings and overlap within each, so they are not independent
+observations. Significance is therefore computed on per-recording means with an
+exact two-sided Wilcoxon signed-rank test~\cite{wilcoxon1945}, enumerating all
+$2^{10}$ sign assignments rather than relying on a normal approximation, with
+Holm--Bonferroni correction~\cite{holm1979} across the family of comparisons.
+
+\item[Direction and magnitude.] The cosine between predicted and true displacement,
+and the ratio of their magnitudes, reported separately per horizon. A single
+aggregate error reports ``bad'' for both a capacity failure and a representation
+failure; the two components tell them apart, and Section~\ref{sec:defect} is the
+case where that mattered.
+
+\item[Uncertainty calibration.] The Pearson correlation between the model's own
+per-window spread over \numHypotheses{} sampled futures and the error it actually
+makes on that window. A useful confidence estimate is one that is high where the
+model is wrong.
+
+\item[Reconstruction fidelity.] PSNR and SSIM~\cite{wang2004ssim} of the rendered
+reconstruction against the input frames. Reported for completeness of the pipeline,
+not as a contribution.
+
+\item[Image-space validation.] PSNR of the \emph{rendered predicted} frame against
+the \emph{real future} video frame, inside the tissue mask and on the full frame,
+expressed as the fraction of headroom recovered between doing nothing and the
+reconstruction's own ceiling. This is the only metric whose path to ground truth
+does not pass through the supervision target.
+\end{description}
+
+\section{Results}
+\label{sec:resultsmain}
+
+\subsection{Reconstruction: the stage the prediction depends on}
+\label{sec:recon}
+
+\input{tab_recon}
+
+Reconstruction reaches \reconPSNR{}\,dB mean PSNR and \reconSSIM{}
+SSIM~\cite{wang2004ssim} across \reconVideos{} recordings, ranging from
+\reconPSNRworst{}\,dB on the worst to \reconPSNRbest{}\,dB on the best, at
+\reconMinutes{} minutes per scene.
+
+\subsubsection{Why no comparison here is a like-for-like one}
+
+Published figures on the EndoNeRF benchmark sit in the 34--38\,dB range, and it
+would be straightforward to place our \reconPSNR{}\,dB beside them in a table. We
+have not done so, because the comparison would mislead in three independent ways.
+
+\begin{enumerate}
+\item \textbf{Different data.} Those figures are measured on the EndoNeRF benchmark
+sequences. Ours are measured on our own recordings, which differ in resolution,
+illumination, motion magnitude and tissue type. PSNR is not transferable across
+datasets.
+\item \textbf{Different supervision.} The benchmark provides stereo depth. Our
+pipeline is monocular by design and uses an estimated depth prior. Monocular
+reconstruction of a deforming scene is a materially harder problem, and the gap is
+expected rather than surprising.
+\item \textbf{Different budget.} We run 20{,}000 iterations at
+\reconMinutes{} minutes per scene on a shared T4. EndoGaussian reports training
+within two minutes per scene on better hardware with a tuned configuration.
+\end{enumerate}
+
+\begin{honest}{What we can say, and what we cannot.}
+We cannot say our reconstruction is competitive with the state of the art. It is
+not, and the FYP-1 report's claim that it was competitive relied on a comparison
+table whose published figures were wrong by roughly 8\,dB. That table has been
+withdrawn and is not reproduced here.
+
+What we can say is that the reconstruction is \emph{sufficient for its purpose in
+this pipeline}. The evidence is the prediction result: a model trained on this
+geometry beats every baseline it is compared against, and the gain survives
+rendering back to image space. Geometry too unstable to learn from would not
+produce that.
+\end{honest}
+
+\subsection{Prediction accuracy}
+\label{sec:accuracy}
+
+\input{tab_comparison}
+
+Our model ranks \oursRank{} of \nMethods{} at \oursMPE{} Mean Point Error
+(Table~\ref{tab:comparison}).
+
+\begin{honest}{Table~\ref{tab:comparison}'s caption overstates how matched the
+training was, and the correct statement is narrower.}
+The caption is generated from the same source as the manuscript's and says every
+learned method shares an identical optimiser and epoch budget. That is true of the
+five learned baselines, which share one protocol of \baselineEpochs{} epochs. It is
+not true of our model, which was trained separately in Module~5 to epoch
+\ckptEpoch{} with its own learning rate and weight decay, and is loaded into the
+comparison rather than retrained under the baselines' protocol. Inputs, held-out
+windows and metric code are identical for all \nMethods{} methods.
+
+Our model therefore had more training than the baselines it beats. Reporting every
+method at its best-validation checkpoint limits that advantage, since a baseline
+that had stopped improving is scored at its best and not at its last epoch, but it
+does not remove it, and the result file does not record at which epoch each baseline
+peaked. A comparison that retrains every learned method to convergence under one
+budget has not been run. The closed-form baselines --- including constant velocity,
+which is the comparison the horizon analysis turns on --- have no training at all
+and are unaffected.
+\end{honest}
+
+The three comparisons that matter most are these:
+
+\begin{table}[htbp]
+\centering
+\caption{\textit{The headline comparisons, read from Table~\ref{tab:comparison}.}}
+\label{tab:headline}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrr@{}}
+\toprule
+\textbf{Comparison} & \textbf{Their MPE} & \textbf{Our gain}\\
+\midrule
+Zero motion --- assume tissue does not move & \naiveMPE{} & \gainOverStatic\,\%\\
+Constant velocity --- two-line extrapolation & \cvMPE{} & \gainOverCV\,\%\\
+\nextMethod{} --- strongest learned baseline, \nextParams{} parameters
+  & \nextMPE{} & \gainOverNext\,\%\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In pixel terms, calibrated against the reconstruction's own camera intrinsics over
+\calibWindows{} windows: tissue moves \motionPxOne{} pixels per frame, and our
+prediction is wrong by \oursPxOne{} pixels at $k=1$ against the static baseline's
+\naivePxOverall{} pixels overall. These are sub-pixel quantities, and the report
+does not convert them to millimetres, because no part of this pipeline is
+calibrated to a physical scale.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/comparison.pdf}
+    \caption{\textit{The controlled comparison of Table~\ref{tab:comparison}.
+    (a)~Accuracy against horizon: constant velocity is ahead of us at $k{=}1$ and
+    collapses by $k{=}3$, which is the crossing Section~\ref{sec:horizon} describes.
+    (b)~Accuracy against parameter count: the margin over the \nextMethod{} is
+    bought with two orders of magnitude more parameters.}}
+    \label{fig:comparison}
+\end{figure}
+
+\subsubsection{Statistical significance}
+\label{sec:significance}
+
+The \numValWindows{} validation windows are not independent --- they come from
+\nRecordings{} recordings, and windows within a recording overlap. Pooling them
+would overstate significance badly. We therefore compute per-recording means and
+test the \nRecordings{} paired differences with an exact Wilcoxon signed-rank
+test~\cite{wilcoxon1945}, enumerating all $2^{10}$ sign assignments rather than
+relying on a normal approximation.
+
+Against the strongest learned baseline, our model wins on \winsNext{} of
+\nRecordings{} recordings with a median gain of \medianGainNext\,\% and
+$p=\pNext{}$. Against the static baseline it wins on \videosBeatingNaive{} of
+\videosTotal{} with a median gain of \medianGainStatic\,\%. Applying
+Holm--Bonferroni correction~\cite{holm1979} across the family of comparisons,
+\pairedAllSignificant{} remain significant at the 0.05 level, the worst adjusted
+value being $p=\worstPaired{}$.
+
+\begin{honest}{The smallest $p$ this design can produce is \minPaired{}.}
+With $n=10$ paired samples, an exact two-sided Wilcoxon test cannot return a value
+below \minPaired{} no matter how large the effect. Our $p$-values are therefore near
+the floor of what the sample size permits, and a reader should take them as
+evidence of consistency across recordings rather than of a large effect. Ten
+recordings is a small sample, and that is a limitation of the corpus, not of the
+test.
+\end{honest}
+
+\subsection{Horizon behaviour: where a learned prior pays}
+\label{sec:horizon}
+
+\input{tab_rollout}
+
+\begin{honest}{Constant velocity beats us at one frame ahead.}
+At $k=1$, constant-velocity extrapolation scores \cvOneMPE{} against our
+\oursOneMPE{}. \bestAtOne{} is the better method at that horizon and we say so
+first, in the paper, in this report and in the demonstrator.
+\end{honest}
+
+This is neither surprising nor fatal, and the reason matters. Over a single frame,
+tissue motion is very nearly linear, and a straight line is extremely hard to
+improve on. Straight-line extrapolation then \emph{diverges}: by rollout step
+\rolloutCross{}, doing nothing at all beats constant velocity, which by step 10 is
+\cvOverNaiveTen\,\% worse than the static baseline. Our model does not diverge.
+
+The honest statement of the result is therefore about the horizon rather than the
+architecture: \textbf{the useful range of a learned prior here is one to three
+frames}, with constant velocity preferable below it and every method degrading
+above it.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/analysis.pdf}
+    \caption{\textit{Prediction behaviour on \numVideos{} recordings at the
+    epoch-\ckptEpoch{} checkpoint, redrawn from the pipeline's own result file.
+    (a)~Autoregressive rollout: we lead over the trained horizons and for one step
+    past them, and the static baseline overtakes us at step~\rolloutCross{}.
+    (b)~Improvement over the static baseline, per recording, pooled over horizons ---
+    every recording improves. (c)~Mean per-point spread across sampled futures, which
+    grows with horizon and correlates with realised error at $r=\calibCorr{}$.}}
+    \label{fig:analysis}
+\end{figure}
+
+\subsection{Uncertainty calibration}
+\label{sec:uncertainty}
+
+\input{tab_direction}
+
+Sampling \numHypotheses{} futures from a single context window and taking their
+spread yields an uncertainty estimate correlating $r=\calibCorr{}$ with realised
+error. Where the model is unsure, it is in fact more often wrong.
+
+This is the capability with no substitute in the comparison. Our margin over the
+\nextParams{}-parameter MLP is \gainOverNext\,\%, which is real but modest, and a
+reader may reasonably ask whether a \numParams{}-parameter diffusion model earns
+that margin. The answer is that \textbf{none of the other \nMethods{} methods
+produces a confidence estimate at all}. A deterministic regressor emits one number
+and has no mechanism to say how much to trust it. For a system whose output might
+inform an action near tissue, knowing when the model does not know is not a
+refinement of accuracy --- it is a different and arguably more important property.
+
+\subsection{Image-space validation: has it learned tissue, or the reconstruction?}
+\label{sec:imagespace}
+
+Our supervision target is the reconstruction's own trajectory. A reviewer can
+reasonably object that the model may have learned to forecast the deformation
+network's artefacts rather than tissue motion, and that every geometric metric in
+this report would look identical either way.
+
+The measurement that settles it renders the predicted geometry back to image space
+and compares the rendered frame against the \emph{real} future video frame. That
+path touches the reconstruction only through the renderer, never through the target,
+so an artefact the model had memorised would not improve it. Over \imRenders{}
+renders from \imOrigins{} origins across all \numVideos{} recordings, Table~\ref{tab:imagespace}
+gives the result.
+
+\begin{table}[!htbp]
+\centering
+\caption{\textit{Image-space validation. PSNR in dB of the rendered frame against the real future video frame; ``Recovered'' is the share of the headroom between doing nothing (static) and the reconstruction's own ceiling that prediction closes.}}
+\label{tab:imagespace}
+\small
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
+\toprule
+ & \textbf{Static} & \textbf{Ours} & \textbf{Reconstruction} & \textbf{Recovered}\\
+\midrule
+Full frame      & \imStaticPSNR{} & \imOursPSNR{} & \imReconPSNR{} & \imRecovered\,\%\\
+Tissue mask only& \imTissueStatic{} & \imTissueOurs{} & \imTissueRecon{} & \imTissueRecovered\,\%\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Inside the tissue mask --- the region the model actually predicts --- prediction
+recovers \imTissueRecovered\,\% of the headroom between doing nothing and the
+reconstruction's own ceiling, a median gain of \imTissueMedian{}\,dB on
+\imTissueWins{} of \imTissueTotal{} recordings, $p=\imTissueP{}$. On the full frame
+the gain is smaller (\imFullMedian{}\,dB, \imFullWins{} of \imFullTotal{},
+$p=\imFullP{}$), which is expected: much of the frame is background the model does
+not claim to predict.
+
+\begin{honest}{The image-space gain is real, positive, and small --- and it vanishes with horizon.}
+At $k=1$ prediction recovers \imRecFirstK\,\% of the headroom. At $k=3$ it recovers
+\imRecLastK\,\%, which is indistinguishable from nothing, and the full-frame test at
+the longest horizon is not significant ($p=\imFullLastP{}$). Two of the ten
+recordings are negative.
+
+So the correct conclusion is narrow and we state it narrowly: the prediction
+survives rendering, which the supervision target cannot explain, \emph{at short
+horizon only}. It is evidence that the model has learned something about tissue. It
+is not evidence that the effect is large.
+\end{honest}
+
+\subsection{Sensitivity and ablations}
+\label{sec:sensitivity}
+
+% The manuscript's tab_inference/tab_context pair is two side-by-side minipages
+% sized for the LNCS column at a 10pt base. At this report's 11pt they overflow,
+% so the headline rows are set here from the same macros instead.
+\begin{table}[t]
+\caption{\textit{Module 8 sensitivity. Inference cost is measured over \hpoSubset{}
+validation windows; context length retrains the backbone from scratch for
+\ctxEpochs{} epochs at each window, so these figures measure the setting and not
+the deployed epoch-\ckptEpoch{} checkpoint.}}
+\label{tab:sensitivity}
+\centering\small
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+\textbf{Study} & \textbf{Setting} & \textbf{MPE} & \textbf{Cost} & \\
+\midrule
+\multirow{3}{*}{Inference cost}
+  & \hpoBestSteps{} steps, \hpoBestSamples{} samples & \hpoBestMPE{} & --- & most accurate\\
+  & \hpoKneeSteps{} steps, \hpoKneeSamples{} samples & \hpoKneeMPE{} & \hpoKneePasses{} passes & knee\\
+  & \ddimSteps{} steps, \ddimSamples{} samples & \hpoDeployedMPE{} & \hpoDeployedPasses{} passes & \textbf{deployed}\\
+\midrule
+\multirow{2}{*}{Context length}
+  & $W=\ctxBest{}$ frames  & \ctxBestMPE{}     & --- & best\\
+  & $W=\ctxDeployed{}$ frames & \ctxDeployedMPE{} & $\sim\ctxTrainRatio\times$ train & \textbf{deployed}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two findings from Module 8 are worth surfacing because both argue against our own
+deployed configuration.
+
+\textbf{Inference cost.} The deployed setting (\ddimSteps{} steps,
+\ddimSamples{} samples) scores \hpoDeployedMPE{}. A setting at \hpoKneeSteps{}
+steps reaches \hpoKneeMPE{} --- within \hpoDeployedPenalty\,\% --- for roughly
+\hpoDeployedSpeedup$\times$ less computation. We report the deployed figure as the
+headline because it is what the rest of the evaluation used, but a deployment
+should take the knee.
+
+\textbf{Context length.} A \ctxBest{}-frame context scores \ctxBestMPE{} against
+\ctxDeployedMPE{} for the deployed \ctxDeployed{} frames, a \ctxPenalty\,\% penalty
+for the longer window we actually use. This contradicts the configuration we
+shipped, and we report it rather than quietly adopting the better setting after the
+fact.
+
+\subsection{Quality gates}
+\label{sec:gates}
+
+Module~5 defines \numQualityTests{} release gates, of which \numQualityPassed{}
+pass on the full held-out set. The headline gate requires the trained model to beat
+the zero-motion baseline on Chamfer Distance at the deployed configuration, and
+reports constant velocity alongside it as the stricter bar. The model clears both:
+\gateCD{} against \naiveCD{} static, a \gateGainNaive\,\% margin, and
+\gateGainCV\,\% over constant velocity. The gates are a recorded verdict rather than
+an enforced interlock --- no later module reads them and refuses a failing
+checkpoint --- and they were run on the same epoch-\ckptEpoch{} checkpoint as every
+other figure in this chapter.
+
+\subsection{Qualitative result}
+\label{sec:qualitative}
+
+% Drawn over a real endoscopic frame, so the PNG is not in the repository; the
+% paper's fetch_figures.sh pulls it. \IfFileExists keeps this report building for
+% anyone who has not fetched it, and the sentence below says what is missing.
+\IfFileExists{figures/qualitative.png}{%
+Figure~\ref{fig:qualitative} shows predicted against actual geometry on held-out
+frames of one recording.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/qualitative.png}
+    \caption{\textit{Predicted versus actual geometry on held-out frames of one
+    recording, rolled out from frame 181. Left: the real frame. Right: the predicted
+    motion field, magnified five times so that a one-pixel displacement is visible,
+    with arrows coloured by agreement with the true motion. Directional agreement
+    stays high across the rollout while the magnitude is progressively
+    under-predicted, which is the behaviour Section~\ref{sec:horizon} quantifies.}}
+    \label{fig:qualitative}
+\end{figure}
+}{%
+The qualitative figure for this section is drawn over a real endoscopic frame and is
+therefore kept out of version control. It is fetched separately by the paper's
+\texttt{fetch\_figures.sh}; this build was made without it.
+}
+
+\section{Testing and Quality Assurance}
+\label{sec:testing}
+
+\subsection{Why verification is layered}
+
+The nine modules do not admit the same kind of testing, and pretending otherwise
+would misrepresent what has been verified. Modules 1--3 need a GPU and produce a
+photometric fit whose correctness is a \emph{measurement}, not an assertion. Modules
+5--7 train and evaluate models over hours. Neither class fits behind a unit test
+that runs in seconds. Verification is therefore in five layers, each answering a
+different question (Table~\ref{tab:layers}).
+
+\begin{table}[htbp]
+\centering
+\caption{\textit{The five layers of verification.}}
+\label{tab:layers}
+\small
+\begin{tabularx}{\textwidth}{@{}P{0.04\textwidth}P{0.23\textwidth}X@{}}
+\toprule
+& \textbf{Layer} & \textbf{Question it answers}\\
+\midrule
+1 & Static analysis & Does any module read a name that nothing binds?\\
+2 & Automated tests & Do the pure, portable parts behave as specified?\\
+3 & Quality gates & Did the trained model clear its release bar?\\
+4 & Measured evaluation & How good is it, against what? (Chapter~\ref{sec:results})\\
+5 & Manual dry run & Does what a person drives behave in the room?\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Automated test suite}
+
+215 automated cases run under three runners. The most recent full execution
+is in Table~\ref{tab:tests}.
+
+\begin{table}[htbp]
+\centering
+\caption{\textit{Automated test suites and their most recent execution.}}
+\label{tab:tests}
+\small
+\begin{tabularx}{\textwidth}{@{}XP{0.2\textwidth}P{0.17\textwidth}@{}}
+\toprule
+\textbf{Suite} & \textbf{Cases} & \textbf{Result}\\
+\midrule
+Python (\texttt{pytest}), 7 files & 121 passing, 4 gated & Pass\\
+Built demonstrator (\texttt{node --test}) & 9 & Pass\\
+Demonstrator logic (Vitest, 3 files) & 81 & Pass\\
+Static analysis (\texttt{tools/preflight.py}) & whole pipeline & Pass\\
+Model quality gates & \numQualityTests{} & \numQualityPassed{} pass\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The suite is weighted towards what ships to a reader or a user: the demonstrator,
+the inference server, the paper's number pipeline, and the notebook-cell contracts
+that make a cell runnable in isolation. Four cases are gated off by default because
+they take minutes rather than seconds.
+
+\subsection{Defects the suite caught}
+
+Testing earns its place by what it finds. Four defects were caught, each of which
+had reached or would have reached a deliverable.
+
+\begin{enumerate}
+\item \textbf{A blank demonstrator on \texttt{file://}.} The built page loaded its
+code as an ES module (\texttt{type="module"}), which a browser blocks on the file
+origin. It
+passed every unit test under a headless DOM and rendered nothing at all in a real
+browser --- the exact failure that would have occurred at a viva.
+\item \textbf{Two runtime errors in the Module 9 export cell} that neither
+compilation nor the name checker caught, because the cell had never actually been
+executed. Found by a test that executes it.
+\item \textbf{A literal \texttt{nan} reaching the PDF.} A per-file fallback treated
+an incomplete result file as authoritative, and \texttt{nan} is valid \LaTeX{}, so
+nothing downstream complained. The fallback is now per-field.
+\item \textbf{Assumed camera intrinsics presented as measured.} The demonstrator now
+declares the assumption on screen.
+\end{enumerate}
+
+The first and fourth are the instructive ones: both are cases where every automated
+check passed and the artefact was still wrong, one in a way only a real browser
+shows and one in a way only a reader of the claim would notice.
+
+\subsection{Manual dry run of the demonstrator}
+
+The automated suite checks the demonstrator's logic and its built artefact. It
+cannot check what a room sees. The demonstrator was therefore driven by hand the
+way it will be driven: opened from the filesystem by double-click, in a real
+browser, at projector resolution, with every scene visited and every control
+exercised.
+
+It opens with no console output of any kind, requests only local files, and carries
+no external dependency --- no content delivery network, no web font --- so it works
+with the network disconnected. All seven scenes render, navigation advances one
+scene per input, playback loops, and the horizon control recomputes the comparison
+live.
+
+\begin{honest}{The dry run found two places where the demonstrator and the report are each correct about different things.}
+At the one-frame setting the demonstrator states that our method is closest,
+because on \emph{that single recording} it is. This report states that constant
+velocity wins at $k=1$, because \emph{pooled over ten recordings} it does. Both are
+true and the demonstrator says on screen that its figures are computed from the
+sequence being shown.
+
+Separately, the recording the demonstrator ships with is one of the two for which
+the image-space test in Section~\ref{sec:imagespace} is negative. It was kept
+rather than replaced with a favourable one: a demonstrator running on a recording
+that our own rendering test scores negatively, and still showing a geometric win,
+is a stronger piece of evidence than a selected best case.
+\end{honest}
+
+\section{Analysis and Discussion}
+\label{sec:discussion}
+\label{sec:limits}
+
+\subsection{Limitations of the result}
+
+\textbf{The effect is small.} The margin over the strongest learned baseline is
+\gainOverNext\,\%, and the image-space gain is \imTissueMedian{}\,dB inside the
+tissue mask. These are statistically significant and practically modest. The
+project's defensible claim is that a measurable, horizon-limited part of a
+sub-pixel quantity has been predicted --- not that tissue deformation prediction is
+solved.
+
+\textbf{Selection and reporting share the held-out windows.} Checkpoint selection
+and final reporting both use the same validation split, so every headline figure is
+mildly optimistic. The leave-one-recording-out protocol that would quantify this is
+implemented and runnable but has not been run; it needs roughly three GPU-hours.
+This is the most significant outstanding item in the evaluation and we name it as
+such.
+
+\textbf{Our model had more training than the learned baselines.} The five learned
+baselines share one protocol of \baselineEpochs{} epochs; our model is loaded from
+its own Module~5 training to epoch \ckptEpoch{}. Reporting every method at its
+best-validation checkpoint limits the advantage but does not remove it, so the
+\gainOverNext\,\% margin over the strongest learned baseline is an upper bound until
+every learned method is retrained to convergence under one budget. The margins over
+the closed-form baselines, which have no training at all, are unaffected.
+
+\textbf{Constant velocity wins at $k=1$,} as Section~\ref{sec:horizon} reports.
+
+\textbf{No comparison on a public benchmark.} Every number here is on our own
+corpus. A run on the EndoNeRF benchmark would make one figure comparable with the
+literature; it is specified and not executed.
+
+\subsection{Threats to validity}
+\label{sec:threats}
+
+\textbf{Corpus size and diversity.} \numVideos{} recordings, one procedure type,
+one institution, no patient diversity. Any clinical claim would need two to three
+orders of magnitude more data across sites and surgeons. This is the binding
+constraint on generalisation and no amount of modelling addresses it.
+
+\textbf{Frame timing.} Module 1's blur rejection makes frames unevenly spaced in
+real time while downstream modules assume uniform spacing. Timing recovery
+succeeded on \timingVerified{} of \timingTotal{} recordings. This may be suppressing
+accuracy now, and a live system would have true timestamps, so the model should
+accept a real time delta rather than a frame index.
+
+\textbf{Supervision target.} The model is trained against reconstructed geometry,
+not ground truth, because no ground truth exists for these recordings. The
+image-space test in Section~\ref{sec:imagespace} is our best available control for
+this and it is positive at short horizon only.
+
+\textbf{No physical scale.} Nothing in the pipeline is calibrated to millimetres.
+All distances are in normalised scene units, and the pixel figures are derived
+through the reconstruction's own assumed intrinsics.
+
+\subsection{Why the system cannot run in an operating theatre}
+\label{sec:nottheatre}
+
+\begin{honest}{Reconstruction, not prediction, is what stands between this system and live use.}
+Reconstruction takes \reconMinutes{} minutes per scene and requires the whole video
+before it can begin. The scene must exist before anything can be predicted into it,
+and it cannot exist until the recording has been observed and optimised over. No
+faster GPU converts a per-scene optimisation into an intra-operative capability ---
+it needs a different class of method, feed-forward rather than optimised per scene.
+
+The predictor itself is already causal: \ctxWindow{} frames in, $k$ frames out. Everything
+upstream of it is batch. That asymmetry is the honest summary of how far the system
+is from the theatre, and it is the opposite of what one might assume from a report
+whose contribution is the prediction stage.
+\end{honest}

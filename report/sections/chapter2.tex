@@ -1,0 +1,600 @@
+\chapter{Literature Review}
+\label{ch:litreview}
+
+This chapter examines the literature this project stands on and the literature it
+departs from. Four lines of work converge on the problem: neural scene
+representations for deforming surgical tissue, Gaussian splatting and its surgical
+adaptations, denoising diffusion models and their geometric applications, and
+self-supervised forecasting of point sets. Nine representative items are reviewed
+individually in Section~\ref{sec:related}, summarised comparatively in
+Section~\ref{sec:litsummary}, and the gap they jointly leave is stated in
+Section~\ref{sec:scope}.
+
+A note on how the review is used. Reconstruction work is reviewed here because this
+project consumes it, not because this project improves on it:
+Section~\ref{sec:recon} is explicit that our reconstruction is not competitive with
+published figures, and nothing in this chapter should be read as a claim that it is.
+The items reviewed under diffusion and point-cloud forecasting are the ones the
+contribution is actually measured against, and five of them appear as baselines in
+the comparison of Section~\ref{sec:accuracy}.
+
+\section{Related Research}
+\label{sec:related}
+
+\subsection{EndoNeRF: Neural Rendering for Deformable Tissues}
+
+\textbf{\textit{Neural Rendering for Stereo 3D Reconstruction of Deformable Tissues
+in Robotic Surgery}}~\cite{wang2022endonerf}
+
+\subsubsection{Summary of the research item}
+
+EndoNeRF adapted neural radiance fields~\cite{mildenhall2020nerf} to deformable
+endoscopic tissue. The scene is represented as a canonical radiance field plus a
+time-dependent deformation that maps a point at time $t$ back into canonical space,
+and the pair is optimised jointly by differentiable ray marching against the
+observed frames. Two problems specific to surgery are addressed directly: surgical
+instruments are handled by masking them out of the photometric loss so that the
+field is never asked to explain a rigid tool as tissue, and depth supervision is
+drawn from the stereo pair available on robotic platforms. The work established the
+benchmark sequences that the surgical reconstruction field still reports on.
+
+\subsubsection{Critical analysis of the research item}
+
+The formulation is the right one for the problem and the tool-masking idea has been
+inherited by essentially everything since, including this project's Module~1. Its
+costs are those of ray marching: optimisation takes hours per scene and rendering
+is far from interactive, which rules out any application that must keep pace with a
+procedure. The reliance on stereo depth is the more consequential limitation for
+our purposes --- it is available on robotic platforms and absent in conventional
+laparoscopy, so a figure measured under stereo supervision is not a figure a
+monocular method can be held to. Most importantly, the deformation field is a
+function of observed time: asked for a time it never saw, it extrapolates a learned
+basis with no model of how tissue actually moves.
+
+\subsubsection{Relationship to the proposed research work}
+
+EndoNeRF defines the problem our pipeline begins after. We adopt its tool-masking
+discipline in Module~1 and we treat its benchmark as the reason our own PSNR is not
+comparable to published figures: our corpus is monocular and our own, theirs is
+stereo-supervised and public, and Section~\ref{sec:recon} declines to put the two
+in one table for that reason. Its retrospective deformation field is precisely the
+property this project sets out to add a stage to.
+
+\subsection{LerPlane: Fast 4D Reconstruction of Deformable Tissues}
+
+\textbf{\textit{LerPlane: Neural Representations for Fast 4D Reconstruction of
+Deformable Tissues}}~\cite{ruan2023lerplane}
+
+\subsubsection{Summary of the research item}
+
+LerPlane attacks EndoNeRF's cost directly. Rather than query a monolithic implicit
+network, it factorises the 4D field into a set of 2D planar feature grids --- static
+planes carrying spatial appearance and dynamic planes carrying the time axis ---
+and interpolates features from them before a small decoder. The factorisation turns
+most of the representation into cheap lookups, cutting optimisation from hours to
+minutes while keeping reconstruction quality broadly competitive with the implicit
+formulation it replaces.
+
+\subsubsection{Critical analysis of the research item}
+
+This is a well-targeted engineering result: it identifies the dominant cost,
+removes it, and measures what the removal costs in quality. The limitation is that
+speed is bought in the representation and not in the paradigm --- it is still a
+per-scene optimisation, so a new recording still means a new fit, and nothing about
+the method generalises across scenes. It remains ray-marching based and so
+rendering is still not real-time. Like EndoNeRF it is reported under stereo
+supervision on the standard benchmark, and it inherits the same retrospective
+limitation: the dynamic planes interpolate observed time and have no defined
+behaviour beyond it.
+
+\subsubsection{Relationship to the proposed research work}
+
+LerPlane is the clearest statement in the literature that the reconstruction stage's
+cost is an engineering variable rather than a fixed property of the problem. That
+matters to us because Section~\ref{sec:nottheatre} identifies reconstruction cost,
+not prediction cost, as the obstacle between this system and live use, and
+Section~\ref{sec:future} lists closing that gap as measurable work rather than
+research. We did not adopt the planar factorisation, having chosen the Gaussian
+route instead, but the paper informs our estimate of how much of our own
+\reconMinutes{}-minute figure is configuration rather than necessity.
+
+\subsection{3D Gaussian Splatting}
+
+\textbf{\textit{3D Gaussian Splatting for Real-Time Radiance Field
+Rendering}}~\cite{kerbl2023gaussian}
+
+\subsubsection{Summary of the research item}
+
+Gaussian splatting replaces the implicit radiance field with an explicit set of
+anisotropic 3D Gaussians, each carrying a position, a covariance, an opacity and a
+spherical-harmonic colour. Rendering projects the Gaussians to screen space and
+alpha-composites them by a tile-based rasteriser, which is differentiable and
+enormously cheaper than ray marching. Optimisation adaptively densifies and prunes
+the primitive set. The result reaches or exceeds the quality of the best implicit
+methods while training in minutes and rendering in real time.
+
+\subsubsection{Critical analysis of the research item}
+
+The contribution is a change in the economics of the whole field and the
+explicitness of the representation is its underrated half: a Gaussian has a
+position one can read, track and export, where an implicit field has only a value
+one can query. The weaknesses are known --- the primitive count grows with scene
+complexity and memory with it, quality degrades under sparse or poorly posed views,
+and the method is defined for static scenes, so time has to be added by whatever
+mechanism a downstream author chooses. Those mechanisms are where the surgical
+adaptations differ from one another and from this project.
+
+\subsubsection{Relationship to the proposed research work}
+
+Explicitness is the property this project depends on. Our Module~3 selects
+\numAnchors{} anchors by farthest-point sampling over the Gaussian centres and
+propagates each through the deformation field, which yields a trajectory with
+\emph{preserved point identity}. That is only possible because the representation
+has readable positions. Identity preservation is in turn what makes Mean Point
+Error computable at all, and MPE rather than Chamfer Distance is the metric on
+which our central claim rests.
+
+\subsection{EndoGaussian: Real-Time Gaussian Splatting for Endoscopic Scenes}
+
+\textbf{\textit{EndoGaussian: Real-time Gaussian Splatting for Dynamic Endoscopic
+Scene Reconstruction}}~\cite{liu2024endogaussian}
+
+\subsubsection{Summary of the research item}
+
+EndoGaussian brings Gaussian splatting to deforming endoscopic tissue by pairing a
+static canonical Gaussian field with a deformation network that maps a Gaussian's
+canonical position and a time value to a positional offset. Initialisation is
+handled explicitly rather than left to adaptive densification, which is what makes
+the fit reliable on endoscopic scenes where the view is narrow and the baseline
+small. Training is photometric against tool-masked frames with depth used as
+regularisation. The reported result is reconstruction quality competitive with the
+implicit surgical methods at a small fraction of their training time and at
+real-time rendering rates.
+
+\subsubsection{Critical analysis of the research item}
+
+This is the strongest of the surgical adaptations for our purpose, chiefly because
+the deformation network makes the \emph{trajectory} of a canonical point directly
+queryable rather than implicit in a feature basis. Its limitations are those of the
+family: per-scene optimisation that cannot begin until the recording exists, a
+quality figure reported on the standard benchmark under supervision a monocular
+pipeline does not have, and a deformation network whose behaviour outside the
+observed time interval is undefined. The reported training time is also achieved
+with a tuned configuration on better hardware than a shared cloud T4, which is part
+of why our own figure is so much larger.
+
+\subsubsection{Relationship to the proposed research work}
+
+EndoGaussian is the reconstruction stage of this project; Module~2 uses it, and the
+boundary of our contribution is exactly where its output stops. Everything this
+report claims is built on the trajectory its deformation network produces, which
+creates the single most serious threat to validity in the project: our supervision
+target is a reconstruction's own output, not ground truth. The image-space
+validation of Section~\ref{sec:imagespace} exists specifically to control for that,
+by scoring our predictions against real future video frames along a path that
+touches the reconstruction only through the renderer.
+
+\subsection{Deform3DGS: Flexible Deformation for Fast Surgical Reconstruction}
+
+\textbf{\textit{Deform3DGS: Flexible Deformation for Fast Surgical Scene
+Reconstruction with Gaussian Splatting}}~\cite{yang2024deform3dgs}
+
+\subsubsection{Summary of the research item}
+
+Deform3DGS gives each Gaussian its own learned temporal basis --- a small set of
+parametric functions whose weights are optimised per primitive --- instead of
+routing every primitive through one shared deformation network. Because each
+Gaussian's motion is then a cheap closed-form function of time rather than a network
+evaluation, both fitting and rendering accelerate substantially, and the authors
+report high-quality surgical reconstruction at training times measured in a few
+minutes.
+
+\subsubsection{Critical analysis of the research item}
+
+Per-primitive bases are an elegant answer to the cost question and the reported
+speed-ups are real. The design has a cost that matters here more than it does for
+reconstruction: motion is expressed in a basis fitted to the observed interval, so
+evaluating it outside that interval is extrapolation of a curve fit rather than
+prediction, and the further out it is evaluated the less the basis means. A shared
+deformation network at least has the opportunity to learn structure common to the
+scene. The method is also, like the rest of the family, a per-scene fit.
+
+\subsubsection{Relationship to the proposed research work}
+
+Deform3DGS is the clearest illustration of the argument this project is built on.
+A temporal basis that reconstructs beautifully over the observed window is not a
+model of tissue dynamics, and asking it for the next instant does not make it one.
+Our approach separates the two concerns deliberately: reconstruction describes what
+was observed, and a separate learned model --- trained on the recording's own
+future, not on a fit to its past --- is responsible for what has not been observed
+yet.
+
+\subsection{Denoising Diffusion Probabilistic Models and DDIM}
+
+\textbf{\textit{Denoising Diffusion Probabilistic Models}}~\cite{ho2020ddpm};
+\textbf{\textit{Denoising Diffusion Implicit Models}}~\cite{song2021ddim}
+
+\subsubsection{Summary of the research item}
+
+DDPM~\cite{ho2020ddpm} defines a fixed forward process that gradually corrupts data
+with Gaussian noise and trains a network to reverse one step of it; generation runs
+the reverse chain from pure noise. The training objective reduces to a simple
+denoising regression, which is what makes the family stable to train compared with
+adversarial alternatives. DDIM~\cite{song2021ddim} reformulates sampling as a
+non-Markovian process that admits deterministic trajectories and far fewer steps,
+cutting inference cost by an order of magnitude without retraining. Later work
+supplies the pieces this project uses: cosine noise
+schedules~\cite{nichol2021improved}, the velocity
+parameterisation~\cite{salimans2022progressive}, and Min-SNR loss
+weighting~\cite{hang2023minsnr}.
+
+\subsubsection{Critical analysis of the research item}
+
+The decisive strength for this application is not sample quality but
+\emph{multiplicity}: a diffusion model defines a distribution one can draw from
+repeatedly, so several futures can be sampled from a single context and their
+spread read as confidence. No deterministic regressor has an equivalent. The costs
+are equally clear --- inference is iterative and therefore expensive, and the
+formulations were developed at image scale where the signal is large. At the
+displacement scale of tissue motion, the standard noise-prediction
+parameterisation is numerically ill-conditioned, which is a real obstacle rather
+than a detail; this is exactly why the velocity parameterisation is used here and
+not merely preferred.
+
+\subsubsection{Relationship to the proposed research work}
+
+Module~5 is a conditional denoiser trained under a cosine schedule with
+v-prediction and a Min-SNR-weighted loss; Module~6 samples it with DDIM at
+\ddimSteps{} steps and averages \ddimSamples{} draws. The multiplicity property is
+the source of the calibrated uncertainty estimate that correlates $r=\calibCorr{}$
+with realised error, and that estimate is the capability none of the \nMethods{}
+compared methods offers at any accuracy. Section~\ref{sec:sensitivity} measures what
+the iterative-inference cost actually buys, and reports --- against our own deployed
+configuration --- that a far cheaper setting is within \hpoDeployedPenalty\,\% of
+the best accuracy observed.
+
+\subsection{PointRNN and PointLSTM: Recurrent Prediction of Moving Point Clouds}
+
+\textbf{\textit{PointRNN: Point Recurrent Neural Network for Moving Point Cloud
+Processing}}~\cite{fan2019pointrnn}
+
+\subsubsection{Summary of the research item}
+
+PointRNN generalises recurrent units to unordered point sets. The recurrent state is
+itself a point cloud with per-point features, and the usual gating is replaced by
+operations that aggregate over spatial neighbourhoods so that state propagates
+between geometrically nearby points rather than between fixed vector positions. The
+network is trained self-supervised to predict the next point cloud in a sequence,
+with the sequence's own future as the label, and the paper reports LSTM and GRU
+variants of the same construction.
+
+\subsubsection{Critical analysis of the research item}
+
+The self-supervised framing is the important move and it is the one this project
+reuses: where no labels exist, the future is the label. The architecture is a
+weaker fit to our problem than it first appears. Neighbourhood aggregation assumes
+that nearby points move together, which is a good assumption for rigid or
+articulated objects and a questionable one for tissue under an instrument, where a
+local discontinuity is precisely the interesting event. Being deterministic, it can
+emit only the conditional mean and provides no confidence. Evaluation is also
+Chamfer-based, which conceals identity errors by construction.
+
+\subsubsection{Relationship to the proposed research work}
+
+PointLSTM is one of the \nMethods{} methods in the comparison of
+Section~\ref{sec:accuracy}, trained under the same protocol as every other learned
+baseline, and it is beaten. More usefully, the paper's metric
+choice is what motivated ours: because our Module~3 representation preserves point
+identity, we can report Mean Point Error --- each point against its own future ---
+and are not restricted to a nearest-neighbour metric that cannot tell a correct
+prediction from a correctly-shaped permutation of one.
+
+\subsection{Self-Supervised Point Cloud Prediction with Spatio-Temporal Convolutions}
+
+\textbf{\textit{Self-supervised Point Cloud Prediction Using 3D Spatio-temporal
+Convolutional Networks}}~\cite{mersch2021selfsupervised}
+
+\subsubsection{Summary of the research item}
+
+Mersch et al.\ predict future LiDAR scans by projecting each scan to a 2D range
+image, stacking a sequence of them, and applying 3D convolutions across the
+spatio-temporal volume with a joint loss on range and on a mask of valid returns.
+Training is entirely self-supervised from the sequence's own continuation. The
+range-image projection is what makes the problem tractable: it converts an
+unordered set into a dense grid on which ordinary convolution applies, and the
+method is fast enough for online use on a driving platform.
+
+\subsubsection{Critical analysis of the research item}
+
+The engineering is strong and the self-supervised protocol is clean. The projection
+that makes it work is also what limits its transfer: a range image presupposes a
+single sensor origin and a scene whose structure is dominated by rigid bodies
+moving relative to a moving observer. Deforming tissue seen through a narrow
+endoscopic view has neither property. The method is deterministic, so again no
+confidence estimate, and its evaluation is on outdoor driving data at a scale of
+metres where sub-centimetre error is irrelevant --- the opposite of our regime,
+where the entire signal is sub-pixel.
+
+\subsubsection{Relationship to the proposed research work}
+
+This work establishes that self-supervised geometric forecasting is a solved
+protocol in a domain where the motion is large and rigid, which sharpens the
+question this project asks: whether the same protocol survives when the motion is
+small, non-rigid and unlabelled. Our answer is a qualified yes, and
+Section~\ref{sec:horizon} states the qualification as a horizon rather than as an
+architecture: the useful range of a learned prior on this data is one to three
+frames, with constant velocity better below it.
+
+\subsection{Conditional Point-Cloud Diffusion for Liver Motion}
+
+\textbf{\textit{A Conditional Point Cloud Diffusion Model for Deformable Liver
+Motion Tracking via a Single Arbitrarily-Angled X-ray
+Projection}}~\cite{xie2025liverdiffusion}
+
+\subsubsection{Summary of the research item}
+
+Xie et al.\ apply conditional point-cloud diffusion to deformable liver motion,
+recovering a 3D point-cloud representation of the organ from a single X-ray
+projection taken at an arbitrary angle. The diffusion model is conditioned on
+features extracted from the projection together with a patient-specific prior
+derived from pre-operative imaging, and it is trained against simulated or
+pre-operatively acquired deformation states. The work is the closest published
+demonstration that diffusion is a workable tool for anatomical deformation in a
+medical setting.
+
+\subsubsection{Critical analysis of the research item}
+
+The paper validates the modelling choice this project makes independently, and in a
+domain where the consequences of error are comparable. The differences from our
+setting are however structural rather than incidental. It is a \emph{tracking}
+problem --- recovering a present state from an impoverished observation --- not a
+\emph{forecasting} problem, so nothing in it is evaluated on time it has not seen.
+It depends on a patient-specific pre-operative prior, which is available in
+radiotherapy workflows and is not available intra-operatively in laparoscopy. And
+its supervision comes from imaging or simulation rather than from the data's own
+continuation.
+
+\subsubsection{Relationship to the proposed research work}
+
+This is the item that most directly supports our choice of generative family while
+leaving our actual problem untouched. We take from it the confirmation that
+conditional diffusion over point sets is appropriate for soft-tissue deformation;
+we differ in that our conditioning is the recording's own recent geometry rather
+than a pre-operative prior, our supervision is the recording's own future rather
+than an acquired deformation state, and our evaluation is on time the model has
+never observed.
+
+\section{Analysis Summary of Research Items}
+\label{sec:litsummary}
+
+Table~\ref{tab:litsummary} summarises the critical analysis above. Two columns
+deserve a word of caution. The \emph{Results} column reports what each work claims
+on the data it was evaluated on, and those claims are not comparable across rows ---
+PSNR on the stereo-supervised EndoNeRF benchmark, Chamfer Distance on outdoor LiDAR
+and image-space fidelity on X-ray projections measure different things on different
+data. This report therefore makes no cross-row ranking, and in particular does not
+place our own reconstruction figure beside the reconstruction rows;
+Section~\ref{sec:recon} explains at length why such a table would mislead. The
+\emph{Limitations} column lists what each work does not do, not what it does badly.
+
+\begin{landscape}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{longtable}{ P{3.1cm} P{2.6cm} P{0.9cm} P{3.1cm} P{2.7cm} P{3.0cm} P{3.4cm} }
+        \caption{\textit{Summary of critical analysis of research items}}
+        \label{tab:litsummary} \\ \hline
+        \textbf{Paper} & \textbf{Publication} & \textbf{Year} & \textbf{Methodology}
+          & \textbf{Datasets} & \textbf{Results} & \textbf{Limitations} \\ \hline
+        \endfirsthead
+        \hline
+        \textbf{Paper} & \textbf{Publication} & \textbf{Year} & \textbf{Methodology}
+          & \textbf{Datasets} & \textbf{Results} & \textbf{Limitations} \\ \hline
+        \endhead
+
+        EndoNeRF~\cite{wang2022endonerf} & MICCAI & 2022 &
+          Canonical radiance field plus time-dependent deformation; tool masking;
+          stereo depth supervision &
+          Own robotic-surgery sequences, now the standard benchmark &
+          Established deformable-tissue NeRF and the benchmark the field reports on &
+          Hours per scene; not interactive; needs stereo; retrospective only \\ \hline
+
+        LerPlane~\cite{ruan2023lerplane} & MICCAI & 2023 &
+          4D field factorised into static and dynamic 2D planar feature grids &
+          EndoNeRF benchmark &
+          Optimisation cut from hours to minutes at comparable quality &
+          Still per-scene and ray-marched; stereo-supervised; undefined past the
+          observed interval \\ \hline
+
+        3D Gaussian Splatting~\cite{kerbl2023gaussian} & ACM TOG & 2023 &
+          Explicit anisotropic Gaussians, tile-based differentiable rasterisation,
+          adaptive densification &
+          Mip-NeRF~360, Tanks~\&~Temples, Deep Blending &
+          State-of-the-art quality with minute-scale training and real-time
+          rendering &
+          Static scenes only; memory grows with primitive count; degrades under
+          sparse views \\ \hline
+
+        EndoGaussian~\cite{liu2024endogaussian} & arXiv preprint & 2024 &
+          Static Gaussian field plus a deformation network over canonical position
+          and time &
+          EndoNeRF benchmark sequences &
+          Surgical reconstruction competitive with implicit methods, real-time
+          rendering &
+          Per-scene optimisation requiring the whole recording; benchmark
+          supervision; no prediction \\ \hline
+
+        Deform3DGS~\cite{yang2024deform3dgs} & MICCAI & 2024 &
+          Per-Gaussian learned temporal basis in closed form instead of a shared
+          deformation network &
+          EndoNeRF benchmark &
+          Fast surgical reconstruction at few-minute training times &
+          Basis fitted to the observed interval; evaluation outside it is curve
+          extrapolation \\ \hline
+
+        DDPM~\cite{ho2020ddpm} \newline DDIM~\cite{song2021ddim} &
+          NeurIPS \newline ICLR & 2020 \newline 2021 &
+          Learned reversal of a fixed Gaussian corruption process; non-Markovian
+          deterministic sampling &
+          CIFAR-10, LSUN, CelebA &
+          Stable high-fidelity generation; order-of-magnitude cheaper sampling
+          without retraining &
+          Iterative and therefore costly; noise parameterisation ill-conditioned at
+          small displacement scale \\ \hline
+
+        PointRNN / PointLSTM~\cite{fan2019pointrnn} & arXiv preprint & 2019 &
+          Recurrent units generalised to point sets; state is a point cloud,
+          aggregation over spatial neighbourhoods &
+          Moving MNIST point clouds, Argoverse, nuScenes &
+          Self-supervised next-frame point-cloud prediction without labels &
+          Assumes neighbours move together; deterministic, so no confidence;
+          Chamfer hides identity errors \\ \hline
+
+        Mersch et al.~\cite{mersch2021selfsupervised} & CoRL & 2021 &
+          Range-image projection plus 3D spatio-temporal convolutions; joint range
+          and validity-mask loss &
+          KITTI Odometry LiDAR sequences &
+          Online self-supervised multi-step point-cloud forecasting &
+          Single sensor origin and largely rigid scenes; deterministic; metre-scale
+          regime \\ \hline
+
+        Xie et al.~\cite{xie2025liverdiffusion} & arXiv preprint & 2025 &
+          Conditional point-cloud diffusion from one arbitrarily-angled X-ray with a
+          patient-specific prior &
+          Patient and simulated liver deformation datasets &
+          Deformable liver motion recovered from a single projection &
+          Tracking, not forecasting; needs pre-operative prior; no evaluation on
+          unobserved time \\ \hline
+        \bottomrule
+    \end{longtable}
+\end{landscape}
+
+\noindent Read down the Limitations column and one absence is common to every row.
+The reconstruction rows are retrospective by construction. The forecasting rows are
+deterministic, so none of them can report confidence, and all of them are evaluated
+on rigid outdoor scenes. The diffusion rows establish the machinery but are applied
+to generation or to tracking, never to forecasting unobserved surgical geometry.
+
+\section{Research Scope and Gap}
+\label{sec:scope}
+
+\subsection{The gap}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}P{0.24\textwidth}XX@{}}
+\toprule
+\textbf{Line of work} & \textbf{What it provides} & \textbf{What is missing}\\
+\midrule
+Surgical 4DGS~\cite{liu2024endogaussian, huang2024endo4dgs, yang2024deform3dgs}
+  & High-fidelity, real-time reconstruction of observed deformation
+  & No prediction; evaluating past the observed window extrapolates a temporal basis\\
+Point-cloud forecasting~\cite{fan2019pointrnn, mersch2021selfsupervised}
+  & Self-supervised future geometry
+  & Rigid outdoor scenes; deterministic, so no confidence estimate\\
+Surgical video prediction~\cite{gao2021futureframe, hoppe2022videodiffusion}
+  & Anticipates the surgical future
+  & Predicts pixels, not geometry; typically conditioned on instrument actions\\
+Medical motion diffusion~\cite{xie2025liverdiffusion, dalca2019diffeomorphic}
+  & Generative models of anatomical motion
+  & Pre-operative imaging, not intra-operative monocular video\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The gap is specific. No existing system takes a monocular surgical recording,
+reconstructs it in 4D, and predicts the \emph{geometry} of the next instants
+self-supervised and with calibrated confidence. Concurrent 2026
+preprints~\cite{surggmf2026, obsref2026} have begun to approach surgical Gaussian
+forecasting, which confirms the direction is live; neither reports an
+identity-preserving geometric metric or a calibrated uncertainty estimate on
+monocular input.
+
+\subsection{Research questions}
+
+\begin{enumerate}[label=\textbf{RQ\arabic*.}]
+\item Can future tissue geometry be predicted from monocular laparoscopic video
+      \emph{without any clinical, instrument or action annotation}, using only the
+      recording's own future as supervision?
+\item Does a conditional generative model beat the closed-form and learned
+      alternatives a practitioner would otherwise reach for, on identical inputs and
+      identical held-out data, and is the difference statistically defensible on a
+      corpus of this size?
+\item Over what prediction horizon, if any, is a learned prior actually worth
+      having, and where does a two-line formula beat it?
+\item Can such a model report a \emph{calibrated} estimate of its own uncertainty,
+      and does that estimate track the error it actually makes?
+\item Has the model learned tissue motion, or has it learned the artefacts of the
+      reconstruction that supervised it?
+\end{enumerate}
+
+\subsection{Research objectives}
+
+The project was proposed with five objectives. They are restated here as approved,
+with the outcome of each recorded against it; Chapter~\ref{sec:results} supplies the
+evidence and Section~\ref{sec:limits} the qualifications.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}P{0.03\textwidth}X P{0.17\textwidth}@{}}
+\toprule
+& \textbf{Objective} & \textbf{Outcome}\\
+\midrule
+1 & Reconstruct deformable surgical scenes in 4D from monocular laparoscopic video
+    using Gaussian splatting. & \textbf{Met.} \reconVideos{} recordings at
+    \reconPSNR{}\,dB mean PSNR.\\
+2 & Achieve reconstruction quality competitive with the state of the art. &
+    \textbf{Not met.} See below.\\
+3 & Extract time-consistent 4D geometry with preserved point identity. &
+    \textbf{Met.} \numAnchors{} anchors tracked across every frame.\\
+4 & Learn tissue deformation dynamics self-supervised, without labelled deformation
+    data. & \textbf{Met.} \numTrainWindows{} windows, no annotation of any kind.\\
+5 & Predict future tissue geometry and demonstrate it beats non-learned baselines. &
+    \textbf{Met,} within a bounded horizon.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{honest}{Objective 2 was not met, and we state that before a reader finds it.}
+Our reconstruction reaches \reconPSNR{}\,dB. Published figures on the EndoNeRF
+benchmark for comparable methods are in the 34--38\,dB range. We are approximately
+8\,dB short, and no reading of our numbers makes them competitive.
+
+Two things are worth saying alongside that. First, the comparison is not
+like-for-like: published figures are reported on a public benchmark with largely
+stereo supervision, ours on our own monocular recordings, and
+Section~\ref{sec:recon} sets out why the two numbers are not directly comparable.
+Second, reconstruction in this project is a \emph{means}, not the result. Its job is
+to produce geometry stable enough to learn deformation from, and the prediction
+results in Chapter~\ref{sec:results} establish that it does that job. But the
+objective as written said ``competitive with state of the art'', and we did not
+achieve it.
+\end{honest}
+
+\subsection{Contributions}
+
+\begin{enumerate}
+\item \textbf{A complete monocular pipeline from raw laparoscopic video to predicted
+future geometry}, in nine modules, running end to end and producing measured output
+at every stage.
+
+\item \textbf{A conditional denoising diffusion model for tissue deformation} that
+is conditioned jointly on observed geometry and on the requested prediction horizon,
+and trained on the residual to constant-velocity extrapolation rather than on
+absolute position.
+
+\item \textbf{An identity-preserving geometric representation} that makes Mean Point
+Error computable. Chamfer Distance, the usual metric for point sets, matches each
+predicted point to its nearest neighbour and so cannot detect a prediction that puts
+the right points in the wrong correspondence. Our representation scores each point
+against its own future.
+
+\item \textbf{A calibrated uncertainty estimate}, obtained by sampling
+\numHypotheses{} futures from one context window, correlating $r=\calibCorr{}$ with
+realised error. None of the \nMethods{} methods we compare against offers one.
+
+\item \textbf{An evaluation we are prepared to defend}, including a rigorous
+negative result. We identify and publish the horizon at which a two-line formula
+beats our model, and we test --- in image space, through the renderer --- whether
+the model has learned tissue motion or the reconstruction's own artefacts.
+
+\item \textbf{A diagnosis and repair of a representation defect} that caused the
+first trained model to collapse to the conditional mean, documented in
+Section~\ref{sec:defect} because the diagnosis is more transferable than the fix.
+\end{enumerate}

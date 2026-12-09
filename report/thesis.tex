@@ -1,0 +1,241 @@
+% ============================================================================
+% FYP-2 FINAL REPORT -- S26-017-R-GASR
+% 4D Surgical Scene Reconstruction and Tissue Deformation Prediction
+%
+% Set in the department's FAST-NUCES BS-FYP thesis template (fast-nuces-bs.cls
+% v0.3): its title page, fonts, colours and chapter structure. The text is the
+% FYP-2 report of 3 December 2026 (fyp-finalised/0-final-report), carried into
+% the template's chapters in its own order. Sections the template requires and
+% that report lacked -- the Software Requirements Specification, the per-item
+% literature review and its summary table, the mathematical model and the
+% algorithms -- are added where the template puts them.
+%
+% Every measured quantity in this document is a macro from generated_macros.tex,
+% produced by ../paper/lncs/make_tables.py from the JSON the pipeline writes. Do
+% not type a result into any section file: if it is not in that file, it is not
+% measured.
+%
+% Build:  ./build.sh   ->  FYP2-FinalReport-S26-017-R-GASR.pdf
+% ============================================================================
+
+% The class file is the department's and is kept byte-for-byte as issued. It sets
+% \pdfcompresslevel, a pdfTeX-only primitive; this project builds with Tectonic,
+% whose engine is XeTeX, where that name is undefined and the build halts. Giving
+% it a harmless count register here lets the class load unmodified on either engine.
+\ifdefined\pdfcompresslevel\else\newcount\pdfcompresslevel\fi
+
+\documentclass{fast-nuces-bs}
+
+% The template's own package list, in its order.
+\usepackage{mathptmx}% Times Roman font
+\usepackage[T1]{fontenc}
+\usepackage{sectsty}
+\usepackage{tikz-uml}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{algorithm2e}[ruled]
+\usepackage{longtable}
+\usepackage{pdflscape}
+
+\RestyleAlgo{ruled}
+
+% ---------------------------------------------------------------------------
+% Additions to the template's preamble. None changes a font or a colour.
+%
+% - multirow, tabularx, enumitem: tables with one column of running prose, and
+%   numbered requirement lists (FR1.1, ...).
+% - Four TikZ libraries for the diagrams in Chapters 1 and 3. tikz-uml, which the
+%   template loads, already loads TikZ itself.
+% - Numeric citations. The class loads natbib as [sort, numbers, authoryear],
+%   where authoryear wins because it is last, but the template then asks for
+%   \bibliographystyle{plain}, which is a numeric style. \setcitestyle restores
+%   the numeric [1] form the template's own example produces.
+% ---------------------------------------------------------------------------
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usetikzlibrary{arrows.meta, positioning, calc, decorations.pathreplacing}
+\setcitestyle{numbers,square}
+
+% Fixed-width table columns set ragged-right. Justifying a column a few
+% centimetres wide opens gaps wider than the words between them.
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Two quiet fixes for warnings the class raises on every build, neither of which
+% changes the template's layout:
+% - The class numbers its title and list pages 1, 2, ... and then resets to 1 for
+%   the body, so hyperref sees two pages called "1" and its page anchors collide.
+%   Links in this document go to chapters, sections, figures and tables, never to
+%   a bare page, so page anchors can be switched off without losing any link.
+% - fancyhdr asks for a header 13.6pt tall; the class leaves it at 12pt.
+\hypersetup{pageanchor=false}
+\setlength{\headheight}{13.6pt}
+
+% The class's \maketitle sets the List of Tables and then, while the last page of
+% that list is still open, restarts the page counter at 0 for the body. A list
+% longer than one page therefore prints "0" on its last page. Closing the list's
+% page first, and starting the body at 1 in the first front-matter chapter, gives
+% every page a real number. A package redefines \listoftables at \begin{document},
+% so the wrapper is applied there; \AtBeginDocument runs before the class's
+% \AfterEndPreamble{\maketitle}.
+\AtBeginDocument{%
+  \let\fastListOfTables\listoftables
+  \renewcommand{\listoftables}{\fastListOfTables\clearpage}}
+
+% Front-matter chapters. The template's thesis.tex ships its acknowledgements and
+% abstract environments commented out and the class defines neither, so they are
+% defined here in the same shape; the declaration follows the same pattern.
+\newenvironment{declaration}
+  {\clearpage\setcounter{page}{1}\chapter*{Declaration}
+   \addcontentsline{toc}{chapter}{Declaration}}
+  {\par}
+\newenvironment{abstract}
+  {\clearpage\chapter*{Abstract}
+   \addcontentsline{toc}{chapter}{Abstract}}
+  {\par}
+
+% An aside, used wherever this report has to say something against its own
+% interest. It is set the way the template sets its own asides --- a bold label
+% followed by italic text --- so it reads as part of the template, not as a box
+% added to it. Nothing that weakens our own claim is allowed to sit unmarked
+% inside an ordinary paragraph; this environment is how it is marked.
+\newenvironment{honest}[1]
+  {\par\medskip\noindent\textbf{#1}\par\nopagebreak\itshape}
+  {\par\medskip}
+
+% Information about the Thesis
+% -----------------------------------------------------------------------------
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\department{Department of Computer Science}
+\faculty{Computer Science}
+\degreeyear{2026}
+\degreemonth{December}
+\degreename{Computer Science}
+\campuscity{Islamabad}
+\authorone{Ahmad Rashad}{22i-1175}
+\authortwo{Shehroz Kashif}{22i-0771}
+\authorthree{Humair Khan}{22i-2632}
+\supervisor{Dr Akhtar Jamil}
+\sessionduration{2022-2026}
+\deanname{Dr. Dean Computing}
+\directorname{Dr. Director of the Campus}
+\hodname{Dr. Head of Computer Science Department}
+\fypcoordinatorname{Name of FYP Coordinator}
+\title{4D Surgical Scene Reconstruction and Tissue
+       Deformation Prediction from Monocular Laparoscopic Video}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Measured values. Regenerated from ../results on every build; never edited.
+\input{generated_macros}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\begin{declaration}
+This report presents work carried out by the undersigned for the Final Year Project
+requirement of the BS Computer Science programme at FAST National University of
+Computer and Emerging Sciences, Islamabad, under the supervision of Dr Akhtar Jamil.
+
+Every quantitative result in this report is the output of a run of our own pipeline
+and is reproduced from the result files that run wrote. The report is built by a
+script that reads those files directly, so no figure in it has been typed in by
+hand and none can disagree with the measurement behind it. Where a result is weaker
+than a reader might expect, or weaker than a competing method, it is reported in the
+same place and the same terms as the results that favour us.
+
+Work by others is cited. The reconstruction stage builds on the published
+EndoGaussian method; our contribution begins where that stage ends.
+
+\vspace{0.8in}
+
+\noindent
+\begin{tabular}{@{}p{0.31\textwidth}p{0.31\textwidth}p{0.31\textwidth}@{}}
+\rule{0.85\linewidth}{0.4pt} & \rule{0.85\linewidth}{0.4pt} & \rule{0.85\linewidth}{0.4pt}\\
+Ahmad Rashad & Shehroz Kashif & Humair Khan\\
+22i-1175 & 22i-0771 & 22i-2632\\
+\end{tabular}
+
+\vspace{0.6in}
+
+\noindent
+\begin{tabular}{@{}p{0.72\textwidth}@{}}
+\rule{0.42\linewidth}{0.4pt}\\
+Dr Akhtar Jamil \quad \textit{Supervisor}\\
+Department of Computer Science, FAST NUCES Islamabad\\
+\end{tabular}
+\end{declaration}
+
+\begin{abstract}
+Gaussian-splatting methods now reconstruct deforming endoscopic tissue at high
+fidelity and interactive rendering rates, but every such system is
+\emph{retrospective}: it describes deformation that has already been observed and
+says nothing about deformation that has not happened yet. A robot holding a
+retractor, or guidance drawn onto a surgeon's screen, must act on where tissue
+\emph{will be} by the time it moves, not on where it was when the camera last
+looked. This project addresses that gap from the geometry side.
+
+We built a nine-module pipeline that reconstructs a monocular laparoscopic
+recording as a deformable 3D Gaussian field, extracts a time-consistent trajectory
+of \numAnchors{} tracked tissue points, converts it into \numTrainWindows{}
+self-supervised training windows, and trains a conditional denoising diffusion model
+to predict the position of every point one to three frames ahead. The model is
+conditioned jointly on observed geometry and on the requested horizon, and is
+trained on the residual to constant-velocity extrapolation. No clinical, action or
+instrument annotation is used at any stage; supervision comes entirely from the
+recording's own future.
+
+Evaluated against ten other methods on identical held-out windows, inputs and metric
+code, the model ranks \oursRank{} of \nMethods{} at \oursMPE{} Mean Point Error ---
+\gainOverStatic\,\% better than assuming tissue does not move, \gainOverCV\,\%
+better than constant-velocity extrapolation, and \gainOverNext\,\% better than the
+strongest learned baseline. The result is statistically significant: paired across
+all \nRecordings{} recordings, an exact Wilcoxon signed-rank test gives
+$p=\pNext{}$, with every comparison surviving Holm--Bonferroni correction at worst
+$p=\worstPaired{}$. The model also supplies a calibrated uncertainty estimate,
+correlating $r=\calibCorr{}$ with realised error, which no baseline in the
+comparison offers at any accuracy.
+
+Because the model is trained against the reconstruction's own output, we tested
+whether it has learned tissue motion or the reconstruction's artefacts. Rendering
+the predicted geometry back to image space over \imRenders{} renders recovers
+\imTissueRecovered\,\% of the available quality headroom inside the tissue mask,
+a median gain of \imTissueMedian{}\,dB on \imTissueWins{} of \imTissueTotal{}
+recordings ($p=\imTissueP{}$) --- a gain the supervision target cannot explain.
+
+We report the limits in the same detail. Constant velocity remains better at a
+one-frame horizon (\cvOneMPE{} against our \oursOneMPE{}); the advantage of a
+learned prior is a property of the horizon, and the useful range here is one to
+three frames. Reconstruction runs at \reconPSNR{}\,dB and \reconMinutes{} minutes
+per scene, which is neither state of the art nor real time, and is the single
+largest obstacle between this system and live use. Model selection and reporting
+share the same held-out windows, so the headline figures are mildly optimistic,
+and our model was trained for longer than the learned baselines it is compared with.
+The corpus is \numVideos{} recordings of one procedure type at one institution.
+This is a feasibility study on recorded video and supports no decision about a
+patient.
+
+\vspace{0.6em}
+\noindent\textbf{Keywords:} 4D Gaussian splatting $\cdot$ surgical scene
+reconstruction $\cdot$ denoising diffusion models $\cdot$ tissue deformation
+prediction $\cdot$ self-supervised learning $\cdot$ monocular endoscopy $\cdot$
+uncertainty calibration
+\end{abstract}
+
+\include{sections/chapter1}
+\include{sections/chapter2}
+\include{sections/chapter3}
+\include{sections/chapter4}
+\include{sections/conclusions}
+
+\appendix
+\include{sections/appendix1}
+
+\bibliographystyle{plain}
+% One bibliography for the whole project. The manuscript, this report and the
+% decks cite the same file, so a reference cannot be right in one and wrong in
+% another.
+\bibliography{../paper/lncs/refs}
+\addcontentsline{toc}{chapter}{References}
+
+\end{document}

@@ -1,0 +1,329 @@
+\chapter{Introduction}
+\label{sec:introduction}
+
+\section{Background}
+\label{sec:background}
+
+Minimally invasive surgery is performed through a camera. The surgeon's entire view
+of the operative field is a monocular video stream from a laparoscope, and
+everything a computer-assisted system knows about the patient's anatomy during the
+procedure must be inferred from that stream. Tissue in that stream is never still:
+it moves with respiration, with the cardiac pulse, with insufflation pressure, and
+with every retraction and dissection the surgeon performs.
+
+Reconstructing this moving anatomy in three dimensions has advanced quickly. Neural
+radiance fields brought photorealistic novel-view synthesis to static
+scenes~\cite{mildenhall2020nerf}, and EndoNeRF extended the idea to deformable
+surgical tissue~\cite{wang2022endonerf}, with LerPlane improving its
+speed~\cite{ruan2023lerplane}. The arrival of 3D Gaussian
+splatting~\cite{kerbl2023gaussian} changed the economics of the problem: an explicit
+set of anisotropic Gaussian primitives, rasterised rather than ray-marched, trains
+in minutes rather than hours and renders in real time. Surgical adaptations followed
+rapidly --- EndoGaussian~\cite{liu2024endogaussian},
+Endo-4DGS~\cite{huang2024endo4dgs}, Deform3DGS~\cite{yang2024deform3dgs},
+and more recently feature-enriched~\cite{chen2025featureendogaussian} and
+depth-regularised~\cite{gao2025endordgs} variants.
+
+Every one of these systems shares a property that is easy to overlook because it is
+universal: they are \emph{retrospective}. Each reconstructs deformation that has
+already been observed. Given a recording, such a system can tell you with high
+fidelity where the tissue was at any observed instant, and can render that instant
+from a new viewpoint. None of them says anything about where the tissue will be
+next.
+
+\section{Problem Statement}
+\label{sec:problem}
+
+For a passive visualisation tool, retrospection is sufficient. For anything that
+\emph{acts}, it is not.
+
+Consider a robotic system holding a retractor against a moving liver, or an
+augmented-reality overlay marking a resection margin on the surgeon's monitor. Both
+must commit to a position now and have it be correct a short time later, because
+sensing, computation and actuation all take time. A system that responds to where
+the tissue \emph{is} has already responded to where it \emph{was}. The gap is small
+in absolute terms --- in our data, tissue moves on the order of \motionPxOne{}
+pixels per frame --- but it is exactly the gap that determines whether an overlay
+sits on the anatomy or beside it.
+
+Closing that gap requires predicting future tissue geometry. Three properties make
+this hard in the surgical setting, and together they explain why the problem has
+remained open:
+
+\begin{enumerate}
+\item \textbf{There are no labels.} Supervised learning of deformation would need
+ground-truth future geometry, which does not exist for real surgical recordings.
+Nobody has instrumented a liver with position sensors during a cholecystectomy.
+\item \textbf{The signal is tiny.} Per-frame tissue displacement is a fraction of a
+pixel to a few pixels. Any representation that does not isolate motion from absolute
+position will drown the quantity to be predicted in the quantity carrying it --- a
+failure this project encountered directly, and Section~\ref{sec:defect} describes.
+\item \textbf{The future is not unique.} Tissue under a surgeon's instrument has
+genuinely multiple plausible next states. A model that returns a single point
+estimate must return the conditional mean, which is the average of futures rather
+than any future, and which carries no indication of how uncertain it is.
+\end{enumerate}
+
+\section{Software Requirements Specification}
+\label{sec:srs}
+
+The project delivers a research pipeline rather than a user-facing product, and the
+requirements below are written to that reality. They are the requirements the system
+was built to and is measured against in Chapter~\ref{ch:results}; each is stated so
+that it can be checked rather than argued about.
+
+Figure~\ref{fig:usecase} shows who uses the system and for what. The research team
+drives the pipeline; a clinical viewer uses only the demonstrator and, after signing
+in, the local inference server. Each use case names the modules it exercises, and
+the functional requirements below are grouped by those modules.
+
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{\input{sections/diagrams/usecase}}
+    \caption{\textit{Use-case diagram. The release gates run as part of every
+    training run, and a live prediction always requires a signed-in session; the
+    demonstrator itself needs neither a server nor a network.}}
+    \label{fig:usecase}
+\end{figure}
+
+\subsection{Functional Requirements}
+
+Requirements are organised by module, which is also how the system is organised and
+how the work was divided.
+
+\paragraph{Module 1 --- Video preprocessing.}
+\begin{enumerate}[label=FR1.\arabic*]
+\item The system shall decode each recording to individual frames at the
+      recording's native rate.
+\item The system shall reject motion-blurred frames by thresholding the variance of
+      the Laplacian, and shall record which frames it discarded.
+\item The system shall segment surgical instruments and emit a per-frame binary tool
+      mask, so that no later stage is asked to explain a rigid steel object as
+      deforming tissue.
+\item The system shall estimate a per-frame monocular depth prior.
+\end{enumerate}
+
+\paragraph{Module 2 --- Dynamic 4D reconstruction.}
+\begin{enumerate}[label=FR2.\arabic*]
+\item The system shall reconstruct each recording as a set of 3D Gaussians paired
+      with a deformation network mapping canonical position and time to a positional
+      offset.
+\item The system shall optimise photometrically against the tool-masked frames,
+      regularised by the depth prior of FR1.4.
+\item The system shall report per-recording PSNR and SSIM against the input frames
+      and shall write them to a result file rather than to a log.
+\end{enumerate}
+
+\paragraph{Module 3 --- 4D geometry extraction.}
+\begin{enumerate}[label=FR3.\arabic*]
+\item The system shall select \numAnchors{} anchor points in the canonical frame by
+      farthest-point sampling over the Gaussian centres.
+\item The system shall propagate every anchor through the deformation network at
+      every timestep, \textbf{preserving point identity}: anchor $i$ at frame $t$ and
+      anchor $i$ at frame $t+1$ shall be the same canonical point evaluated at two
+      times.
+\end{enumerate}
+
+\paragraph{Module 4 --- Self-supervised windowing.}
+\begin{enumerate}[label=FR4.\arabic*]
+\item The system shall cut each trajectory into sliding windows of \ctxWindow{}
+      frames of context with targets at horizons $k\in\{\predSteps\}$ frames beyond
+      the window.
+\item The system shall derive every training label from the recording's own future
+      and shall use no human annotation at any point.
+\item The system shall split train from validation \emph{by time}, reserving the
+      last \valFrac\,\% of each recording, and shall never shuffle windows into the
+      split, because adjacent windows overlap and a shuffle would leak the answer.
+\item The system shall equalise displacement scale across recordings so that a
+      recording with large motion does not dominate the loss.
+\end{enumerate}
+
+\paragraph{Module 5 --- Conditional diffusion model.}
+\begin{enumerate}[label=FR5.\arabic*]
+\item The model shall accept the geometry of \numAnchors{} points over the context
+      window and a requested horizon $k$, and shall emit a displacement per point.
+\item The model shall be conditioned on the horizon by a learned embedding injected
+      into both encoder branches, so that one checkpoint serves all horizons.
+\item The model shall predict the \emph{residual} to constant-velocity
+      extrapolation rather than absolute position.
+\item The context encoder shall be fed motion relative to the most recent observed
+      frame at unit variance, with that frame retained as a separate anchor.
+\item Training shall checkpoint optimiser, scheduler, EMA and RNG state, and shall
+      refuse to resume against a dataset whose fingerprint has changed.
+\item The trained checkpoint shall pass all \numQualityTests{} release gates on the
+      full held-out set, and each verdict shall be recorded in a result file.
+\end{enumerate}
+
+\paragraph{Module 6 --- Prediction, rollout and uncertainty.}
+\begin{enumerate}[label=FR6.\arabic*]
+\item The system shall sample predictions by DDIM and shall average
+      \ddimSamples{} sampled trajectories into the reported point prediction.
+\item The system shall support autoregressive rollout to a \rolloutHorizon{}-step
+      horizon by feeding predictions back as context.
+\item The system shall produce an uncertainty estimate by drawing \numHypotheses{}
+      futures from one context window and taking their spread.
+\item The system shall fit a per-horizon magnitude calibration on training-segment
+      windows only.
+\end{enumerate}
+
+\paragraph{Module 7 --- Baseline comparison.}
+\begin{enumerate}[label=FR7.\arabic*]
+\item The system shall compare \nMethods{} methods on identical held-out windows,
+      through identical metric code, each at its own best-validation checkpoint.
+\item Every learned baseline shall be trained under one shared protocol --- the same
+      inputs, target, optimiser, schedule, batch size and epoch budget --- so that
+      the baselines differ from one another in mechanism and not in training.
+\item The system shall report Mean Point Error as the headline metric and Chamfer
+      Distance alongside it.
+\item Significance shall be computed \emph{paired across recordings} with an exact
+      test, never pooled over overlapping windows, and shall be corrected for
+      multiple comparisons.
+\end{enumerate}
+
+\paragraph{Modules 8--10 --- Sensitivity, demonstrator and validation.}
+\begin{enumerate}[label=FR8.\arabic*]
+\item The system shall measure accuracy against inference cost and against context
+      length, and shall report the result even where it contradicts the deployed
+      configuration.
+\item The demonstrator shall be a single file that opens from the filesystem by
+      double-click, with no server, no installation and no network access.
+\item The demonstrator shall state on screen which recording its figures are
+      computed from, and shall declare any assumed quantity as assumed.
+\item A local inference server shall run the same checkpoint the report quotes, and
+      shall require authentication.
+\item The system shall render predicted geometry back to image space and score it
+      against the real future video frame, as a control on the supervision target.
+\end{enumerate}
+
+\subsection{Non-Functional Requirements}
+
+\paragraph{Reliability.} Training runs across interrupted cloud sessions, so a
+failure mode of the system is a session dying mid-epoch rather than a crash in a
+service.
+
+\begin{itemize}
+\item \textbf{REL-1:} A resumed training run shall produce the same trajectory as an
+      uninterrupted one. Optimiser, scheduler, EMA and RNG state are checkpointed
+      with the weights.
+\item \textbf{REL-2:} The system shall refuse to resume a run against a dataset
+      whose fingerprint differs from the one the checkpoint was written against,
+      rather than silently producing a model trained on two datasets.
+\item \textbf{REL-3:} Every written array shall be verified for shape and finiteness
+      before the metadata marking a stage complete is written, so that a partial
+      stage is never read as a finished one.
+\item \textbf{REL-4:} No figure in any document shall be typed by hand. Every
+      measured quantity in this report is a macro regenerated from the pipeline's own
+      result files at build time, so a document and a measurement cannot disagree.
+\end{itemize}
+
+\paragraph{Usability.} The demonstrator is driven by a person in a room, on hardware
+nobody controls, possibly with the network disconnected.
+
+\begin{itemize}
+\item \textbf{USE-1:} The demonstrator shall open from the filesystem by
+      double-click and shall reach its first interactive scene with no installation
+      step of any kind.
+\item \textbf{USE-2:} The demonstrator shall function with the network disconnected:
+      no content delivery network, no remote web font, no external request.
+\item \textbf{USE-3:} The demonstrator shall advance one scene per navigation input
+      and shall recompute the comparison live when the horizon control is changed.
+\item \textbf{USE-4:} Any quantity the demonstrator displays that is assumed rather
+      than measured shall be labelled as assumed on the same screen.
+\end{itemize}
+
+\paragraph{Performance.} Performance targets are stated for the stages that have
+them; where the system does not meet a figure a reader might expect, the figure is
+named rather than omitted.
+
+\begin{itemize}
+\item \textbf{PER-1:} Reconstruction of one recording shall complete within 30
+      minutes of wall-clock on a single NVIDIA T4. Measured: \reconMinutes{} minutes
+      mean (Section~\ref{sec:recon}).
+\item \textbf{PER-2:} A single prediction at the deployed inference setting shall
+      require no more than \hpoDeployedPasses{} forward passes of the denoiser.
+\item \textbf{PER-3:} The demonstrator shall render each scene without perceptible
+      delay at projector resolution on a laptop with no discrete GPU.
+\item \textbf{PER-4:} The whole evaluation --- \nMethods{} methods over
+      \numValWindows{} held-out windows --- shall be reproducible from the stored
+      checkpoints without retraining.
+\end{itemize}
+
+\begin{honest}{Real-time operation is not among the requirements, and that is a
+deliberate statement rather than an omission.}
+Reconstruction requires the whole recording before it can begin and takes
+\reconMinutes{} minutes per scene. No performance requirement in this
+specification could be written to make the system intra-operative, because the
+obstacle is the class of method and not the speed of the hardware.
+Section~\ref{sec:nottheatre} sets out why.
+\end{honest}
+
+\paragraph{Security.} The system handles endoscopic recordings of real procedures.
+
+\begin{itemize}
+\item \textbf{SEC-1:} The local inference server shall reject unauthenticated
+      requests.
+\item \textbf{SEC-2:} No stage of the pipeline shall transmit frames, geometry or
+      derived data to any third-party service; all computation is local or on the
+      team's own allocated compute.
+\item \textbf{SEC-3:} No patient-derived frame shall be committed to the project
+      repository. Figures drawn over real endoscopic imagery are excluded from
+      version control and fetched separately by anyone rebuilding them.
+\end{itemize}
+
+\section{Work Distribution}
+\label{sec:workdist}
+
+The project was carried out by three members under Dr Akhtar Jamil. Work was
+divided by \emph{subsystem} rather than by file count, so that each member owned a
+component with a distinct interface, a distinct failure mode and a distinct body of
+background reading. The interfaces are deliberately narrow: the architecture
+subsystem communicates with the others only through a checkpoint file; the
+evaluation subsystem consumes that checkpoint and emits a metrics file; the
+rendering subsystem consumes predictions in geometric form and emits images, videos
+and exported geometry. This let each member test their component against a stub of
+the others and work concurrently with minimal blocking.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}P{0.18\textwidth}X@{}}
+\toprule
+\textbf{Member} & \textbf{Contribution}\\
+\midrule
+\textbf{Ahmad Rashad}\newline 22i-1175 &
+  \textbf{Model architecture, diffusion formulation and training system.} The
+  \numParams{}-parameter conditional denoiser: the dual pointwise encoders, the
+  time-axis transformer, the bidirectional cross-attention fusion and the output
+  head. The generative formulation --- cosine schedule, velocity parameterisation,
+  Min-SNR-weighted loss and the auxiliary direct term --- and the learned horizon
+  embedding. The training system that makes a multi-session cloud run reproducible:
+  checkpointing of optimiser, scheduler, EMA and RNG state, and the dataset
+  fingerprint that refuses a resume against changed data. Diagnosed the
+  representation defect of Section~\ref{sec:defect} and implemented the repair
+  across all four affected modules.\\
+\addlinespace
+\textbf{Shehroz Kashif}\newline 22i-0771 &
+  \textbf{Inference, evaluation methodology and quality testing.} The DDIM sampler
+  and the multi-sample averaging argument behind it. The \nMethods{}-method baseline
+  comparison, with every learned baseline under one shared training protocol,
+  including the closed-form and learned baselines
+  and the per-horizon decomposition. The statistical methodology: the choice to pair
+  across recordings rather than pool windows, the exact Wilcoxon test by enumeration,
+  and Holm--Bonferroni correction. The \numQualityTests{} release gates, the
+  direction-versus-magnitude diagnostic that localised the representation defect,
+  the uncertainty calibration, and the image-space validation of
+  Section~\ref{sec:imagespace}.\\
+\addlinespace
+\textbf{Humair Khan}\newline 22i-2632 &
+  \textbf{Rendering, visualisation, export and infrastructure.} The rendering path
+  from predicted geometry back to images, the motion visualisations and forecast
+  sequences, and the geometry export. The self-contained clinical demonstrator --- a
+  single file that opens from the filesystem with no server, installation or network
+  --- and the local inference server that runs the reported checkpoint, including
+  its authentication layer. The reconstruction and preprocessing infrastructure:
+  workspace layout, the Colab runtime environment, and the data-integrity checks
+  that verify every written array before the metadata marking a stage complete.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+All three members participated in joint debugging sessions and peer review of every
+module, and each studied a minimum of seven papers in their primary technical area.

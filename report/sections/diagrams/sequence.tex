@@ -1,0 +1,68 @@
+% Sequence of one live prediction through the local inference server, as
+% serve/server.py and serve/engine.py implement it.
+%
+% Drawn in plain TikZ in UML sequence notation rather than with tikz-uml: the
+% tikz-uml release shipped with the template fails on any nested call under the
+% current PGF ("Extra \or"), and a sequence diagram is nested calls. The colours
+% are tikz-uml's own defaults (yellow!20 objects, white activations), so this
+% diagram matches the use-case diagram drawn with tikz-uml.
+\begin{tikzpicture}[font=\small, >={Stealth[length=2.2mm]},
+    obj/.style={draw, fill=yellow!20, minimum height=0.8cm, minimum width=2.6cm,
+                align=center},
+    act/.style={draw, fill=white, minimum width=0.28cm, anchor=north},
+    msg/.style={->, thick},
+    ret/.style={->, dashed},
+    lab/.style={above, font=\footnotesize, inner sep=2pt},
+    slab/.style={right, font=\footnotesize, inner sep=1.5pt, xshift=0.1cm}]
+
+  % lifeline positions, and the half-width of an activation bar
+  \def\xV{0}\def\xP{4.4}\def\xS{9.2}\def\xE{13.4}\def\h{0.14}
+
+  % participants and lifelines
+  \foreach \x/\n/\t in {\xV/viewer/{\underline{:Clinician}},
+                        \xP/page/{\underline{:Demonstrator}},
+                        \xS/server/{\underline{:Server}},
+                        \xE/engine/{\underline{:Engine}}} {
+    \node[obj] (\n) at (\x, 0) {\t};
+    \draw[dashed, gray] (\x, -0.4) -- (\x, -10.6);
+  }
+
+  % activation bars
+  \node[act, minimum height=9.4cm]  at (\xP, -0.75) {};
+  \node[act, minimum height=0.95cm] at (\xS, -0.85) {};
+  \node[act, minimum height=5.75cm] at (\xS, -3.25) {};
+  \node[act, minimum height=3.35cm] at (\xE, -4.85) {};
+
+  % sign-in
+  \draw[msg] (\xP+\h, -1.0) -- node[lab] {POST /api/login} (\xS-\h, -1.0);
+  \draw[ret] (\xS-\h, -1.7) -- node[lab] {session cookie} (\xP+\h, -1.7);
+
+  % the request
+  \draw[msg] (\xV, -2.6)    -- node[lab] {choose origin $t$, horizon $k$} (\xP-\h, -2.6);
+  \draw[msg] (\xP+\h, -3.4) -- node[lab] {POST /api/predict ($t$, $k$, $H$)} (\xS-\h, -3.4);
+
+  % the server checks the session cookie
+  \draw[msg] (\xS+\h, -3.85) -- ++(0.5, 0) -- ++(0, -0.35) -- ++(-0.5, 0);
+  \node[slab] at (\xS+\h+0.5, -4.02) {check session};
+
+  \draw[msg] (\xS+\h, -5.0) -- node[lab] {predict\_origin($t$, $k$)} (\xE-\h, -5.0);
+
+  % the engine's three steps
+  \draw[msg] (\xE+\h, -5.45) -- ++(0.5, 0) -- ++(0, -0.35) -- ++(-0.5, 0);
+  \node[slab] at (\xE+\h+0.5, -5.62) {last $W=\ctxWindow{}$ frames as context};
+  \draw[msg] (\xE+\h, -6.3) -- ++(0.5, 0) -- ++(0, -0.35) -- ++(-0.5, 0);
+  \node[slab, align=left] at (\xE+\h+0.5, -6.5)
+       {DDIM, \ddimSteps{} steps $\times$ \ddimSamples{} samples;\\
+        $\widehat G^{\,\mathrm{cv}}_{t+k} + \alpha_k\,\bar y$};
+  \draw[msg] (\xE+\h, -7.25) -- ++(0.5, 0) -- ++(0, -0.35) -- ++(-0.5, 0);
+  \node[slab] at (\xE+\h+0.5, -7.42) {$H$ draws at $\eta=1$ give $\sigma$};
+
+  % returns
+  \draw[ret] (\xE-\h, -8.1) -- node[lab] {prediction, CV, truth, $\sigma$} (\xS+\h, -8.1);
+  \draw[ret] (\xS-\h, -8.9) -- node[lab] {JSON response} (\xP+\h, -8.9);
+
+  % the page draws the result
+  \draw[msg] (\xP+\h, -9.4) -- ++(0.5, 0) -- ++(0, -0.35) -- ++(-0.5, 0);
+  \node[slab] at (\xP+\h+0.5, -9.57) {draw overlay on the frame};
+  \draw[ret] (\xP-\h, -10.05) -- node[lab] {predicted and true geometry} (\xV, -10.05);
+\end{tikzpicture}
