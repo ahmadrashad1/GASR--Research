@@ -1,0 +1,136 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s16-mod { top: 138px; z-index: 20; }
+    #s16-mod .mod { display: inline-block; margin-right: 20px; }
+    #s16-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s16-head { top: 206px; z-index: 20; }
+    #s16-why  { top: 290px; z-index: 20; }
+
+    #s16-tb { position: absolute; left: 192px; top: 400px; width: 1060px; z-index: 20; }
+    #s16-tb .r { display: flex; align-items: baseline; gap: 20px;
+                 padding: 9px 0; border-bottom: 1px solid var(--rule); }
+    #s16-tb .r .nm { flex: 1; font-size: 28px; color: var(--dim); }
+    #s16-tb .r .vl { font-family: var(--mono); font-size: 29px; color: var(--ink);
+                     font-variant-numeric: tabular-nums; }
+    #s16-tb .r.key .nm, #s16-tb .r.key .vl { color: var(--blood); font-weight: 600; }
+
+    /* Ten recordings, in recording order rather than sorted, because a
+       sorted chart of per-case wins is the shape a cherry-picked one
+       takes. Bar height is 2.53 px per percentage point throughout. */
+    /* 300 px tall with the baseline 44 px up: the tallest bar is 210 px,
+       which leaves room for its value label above it. */
+    #s16-bars { position: absolute; left: 192px; top: 630px;
+                width: 1040px; height: 300px; z-index: 20; }
+    .s16-b { position: absolute; bottom: 44px; width: 60px;
+             background: var(--flesh); transform-origin: center bottom; }
+    .s16-b.top { background: var(--blood); }
+    .s16-v { position: absolute; width: 104px; text-align: center;
+             font-family: var(--mono); font-size: 28px; color: var(--dim); }
+    .s16-n { position: absolute; bottom: 4px; width: 104px; text-align: center;
+             font-family: var(--mono); font-size: 28px; color: var(--faint); }
+    #s16-base { position: absolute; left: 0; bottom: 42px; width: 1040px; height: 2px;
+                background: var(--rule); transform-origin: left center; }
+    #s16-tally { position: absolute; left: 1300px; top: 630px; width: 380px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s16" data-width="1920" data-height="1080">
+    <div id="s16-mod" class="col clip" data-hold data-start="0" data-duration="35.9" data-track-index="0">
+      <div class="in"><span class="mod">M7</span><span class="lab">is the result noise?</span></div>
+    </div>
+    <div id="s16-head" class="wide clip" data-start="0.9" data-duration="35.0" data-track-index="1">
+      <div class="in"><div class="disp sm">Paired across recordings, never pooled.</div></div>
+    </div>
+    <div id="s16-why" class="wide clip" data-start="3.4" data-duration="32.5" data-track-index="2">
+      <div class="in"><div class="body dim">1,298 windows drawn from 10 recordings are not 1,298 independent observations. Treating them as though they were would inflate the sample tenfold &mdash; and the significance with it.</div></div>
+    </div>
+
+    <div id="s16-tb" class="clip" data-start="8.0" data-duration="27.9" data-track-index="3">
+      <div class="in">
+        <div class="r"><span class="nm">exact Wilcoxon signed-rank, two-sided, n = 10</span><span class="vl">by enumeration</span></div>
+        <div class="r key"><span class="nm">against the next best method</span><span class="vl">p = 0.010</span></div>
+        <div class="r"><span class="nm">worst comparison after Holm&ndash;Bonferroni</span><span class="vl">p = 0.014</span></div>
+        <div class="r"><span class="nm">smallest p attainable at n = 10</span><span class="vl">0.0020</span></div>
+      </div>
+    </div>
+
+    <div id="s16-bars" class="clip" data-start="21.5" data-duration="14.4" data-track-index="4">
+      <div class="in">
+        <div id="s16-base"></div>
+        <div class="s16-b top" style="left: 22px; height: 210px"></div>
+        <div class="s16-b" style="left: 126px; height: 53px"></div>
+        <div class="s16-b" style="left: 230px; height: 63px"></div>
+        <div class="s16-b" style="left: 334px; height: 64px"></div>
+        <div class="s16-b" style="left: 438px; height: 31px"></div>
+        <div class="s16-b" style="left: 542px; height: 42px"></div>
+        <div class="s16-b" style="left: 646px; height: 42px"></div>
+        <div class="s16-b" style="left: 750px; height: 76px"></div>
+        <div class="s16-b" style="left: 854px; height: 49px"></div>
+        <div class="s16-b" style="left: 958px; height: 52px"></div>
+
+        <div class="s16-v" style="left: 0px; top: 12px">83.0</div>
+        <div class="s16-v" style="left: 104px; top: 169px">21.0</div>
+        <div class="s16-v" style="left: 208px; top: 159px">24.8</div>
+        <div class="s16-v" style="left: 312px; top: 158px">25.3</div>
+        <div class="s16-v" style="left: 416px; top: 191px">12.1</div>
+        <div class="s16-v" style="left: 520px; top: 180px">16.7</div>
+        <div class="s16-v" style="left: 624px; top: 180px">16.6</div>
+        <div class="s16-v" style="left: 728px; top: 146px">30.2</div>
+        <div class="s16-v" style="left: 832px; top: 173px">19.4</div>
+        <div class="s16-v" style="left: 936px; top: 170px">20.4</div>
+
+        <div class="s16-n" style="left: 0px">v2</div>
+        <div class="s16-n" style="left: 104px">vid2</div>
+        <div class="s16-n" style="left: 208px">vid3</div>
+        <div class="s16-n" style="left: 312px">vid4</div>
+        <div class="s16-n" style="left: 416px">vid5</div>
+        <div class="s16-n" style="left: 520px">vid6</div>
+        <div class="s16-n" style="left: 624px">vid7</div>
+        <div class="s16-n" style="left: 728px">vid8</div>
+        <div class="s16-n" style="left: 832px">vid9</div>
+        <div class="s16-n" style="left: 936px">vid10</div>
+      </div>
+    </div>
+
+    <div id="s16-tally" class="clip" data-start="24.8" data-duration="11.1" data-track-index="5">
+      <div class="in">
+        <div class="num sm red">10 / 10</div>
+        <div class="body sm" style="margin-top: 10px">recordings improved over assuming no motion. Median <span class="red">21.0 %</span>, from 12.1 % to 83.0 %.</div>
+        <div class="body sm dim" style="margin-top: 14px">gain over the static baseline, %</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s16-head .in", 0.9, 0.6);
+    e("#s16-why .in", 3.4, 0.6);
+
+    tl.fromTo("#s16-tb .r", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.45, ease: "power2.out", stagger: 1.1 }, 8.0);
+
+    // Baseline first, then every bar at once growing from it: the claim is
+    // that all ten are positive, and a stagger would turn that into ten
+    // separate claims.
+    tl.fromTo("#s16-base", { scaleX: 0 },
+      { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, 21.5);
+    tl.fromTo("#s16-bars .s16-b", { scaleY: 0 },
+      { scaleY: 1, duration: 0.9, ease: "power2.out", stagger: 0.05 }, 22.1);
+    tl.fromTo("#s16-bars .s16-v", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out", stagger: 0.05 }, 22.9);
+    tl.fromTo("#s16-bars .s16-n", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 22.3);
+
+    tl.fromTo("#s16-tally .num", { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 24.8);
+    tl.fromTo("#s16-tally .body", { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out", stagger: 0.5 }, 25.4);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s16"] = tl;
+  </script>
+</template>

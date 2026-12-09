@@ -1,0 +1,116 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s09-mod { top: 148px; z-index: 22; }
+    #s09-mod .mod { display: inline-block; margin-right: 20px; }
+    #s09-mod .lab { display: inline-block; vertical-align: 6px; }
+
+    /* One diagram that grows: every part appears on the word that names
+       it, and all connectors are vertical so nothing needs a rotation. */
+    .s09-bx { position: absolute; height: 76px; background: #fff;
+              border: 1px solid var(--rule); z-index: 20;
+              display: flex; align-items: center; justify-content: center;
+              text-align: center; padding: 0 20px; }
+    .s09-bx span { font-size: 28px; color: var(--ink); line-height: 1.22; }
+    .s09-bx.hot { border-color: var(--blood); }
+    .s09-bx.hot span { color: var(--blood); }
+    .s09-cn { position: absolute; width: 2px; height: 48px; background: var(--rule);
+              z-index: 19; transform-origin: top center; }
+    #s09-out { position: absolute; left: 240px; top: 762px; width: 1440px;
+               text-align: center; z-index: 20; }
+
+    /* The horizon embedding is drawn as a band that physically touches
+       both branches, because that is what injecting it into both means. */
+    /* The band spans the two encoder boxes and nothing else, because
+       "injected into both branches" is what it is drawing. The boxes have
+       white fills, so what reads is a tinted strip joining them. */
+    #s09-hz { position: absolute; left: 192px; top: 226px;
+              width: 1536px; height: 100px; background: var(--qpanel);
+              z-index: 14; }
+    #s09-hz-lb { position: absolute; left: 192px; top: 908px; width: 1380px;
+                 z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s09" data-width="1920" data-height="1080">
+    <div id="s09-mod" class="col clip" data-hold data-start="0" data-duration="19.22" data-track-index="0">
+      <div class="in"><span class="mod">M5</span><span class="lab">the denoiser, part by part</span></div>
+    </div>
+
+    <div id="s09-hz" class="clip" data-start="11.6" data-duration="7.62" data-track-index="1"></div>
+
+    <!-- Two encoders -->
+    <div class="s09-bx clip" id="s09-a" style="left: 240px; top: 240px; width: 580px"
+         data-start="0.9" data-duration="18.32" data-track-index="2">
+      <div class="in"><span>pointwise encoder<br />observed geometry &rarr; 512-d</span></div>
+    </div>
+    <div class="s09-bx clip" id="s09-b" style="left: 1100px; top: 240px; width: 580px"
+         data-start="1.8" data-duration="17.42" data-track-index="3">
+      <div class="in"><span>pointwise encoder<br />noisy candidate &rarr; 512-d</span></div>
+    </div>
+    <div class="s09-cn clip" id="s09-c1" style="left: 529px; top: 316px"
+         data-start="3.4" data-duration="15.82" data-track-index="4"></div>
+    <div class="s09-cn clip" id="s09-c2" style="left: 1389px; top: 316px"
+         data-start="3.4" data-duration="15.82" data-track-index="5"></div>
+
+    <!-- Attention along time, per point -->
+    <div class="s09-bx clip" id="s09-t" style="left: 240px; top: 364px; width: 1440px"
+         data-start="3.6" data-duration="15.62" data-track-index="6">
+      <div class="in"><span>transformer attending along the <b>time</b> axis, for each point separately &mdash; the point index folded into the batch dimension</span></div>
+    </div>
+    <div class="s09-cn clip" id="s09-c3" style="left: 959px; top: 440px"
+         data-start="7.8" data-duration="11.42" data-track-index="7"></div>
+
+    <!-- Fusion -->
+    <div class="s09-bx clip" id="s09-x" style="left: 240px; top: 488px; width: 1440px"
+         data-start="8.0" data-duration="11.22" data-track-index="8">
+      <div class="in"><span>two cross-attention stages, running in opposite directions</span></div>
+    </div>
+    <div class="s09-cn clip" id="s09-c4" style="left: 959px; top: 564px"
+         data-start="9.8" data-duration="9.42" data-track-index="9"></div>
+
+    <!-- Head -->
+    <div class="s09-bx clip" id="s09-h" style="left: 240px; top: 612px; width: 1440px"
+         data-start="10.0" data-duration="9.22" data-track-index="10">
+      <div class="in"><span>three-layer head</span></div>
+    </div>
+    <div class="s09-cn clip" id="s09-c5" style="left: 959px; top: 688px; height: 60px"
+         data-start="10.6" data-duration="8.62" data-track-index="11"></div>
+    <div id="s09-out" class="clip" data-start="10.8" data-duration="8.42" data-track-index="12">
+      <div class="in"><div class="fig red">512 points &times; 3 axes of motion</div></div>
+    </div>
+
+    <div id="s09-hz-lb" class="clip" data-start="12.0" data-duration="7.22" data-track-index="13">
+      <div class="in"><div class="body sm">A learned <span class="red">horizon embedding</span> injected into both branches. Without it one model cannot tell a one-frame request from a three-frame one, and has to average over the horizons.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: d || 0.45, ease: "power2.out" }, at);
+    const conn = (sel, at) => tl.fromTo(sel, { scaleY: 0 },
+      { scaleY: 1, duration: 0.3, ease: "power2.out" }, at);
+
+
+    e("#s09-a .in", 0.9);
+    e("#s09-b .in", 1.8);
+    conn("#s09-c1", 3.4); conn("#s09-c2", 3.4);
+    e("#s09-t .in", 3.6, 0.5);
+    conn("#s09-c3", 7.8);
+    e("#s09-x .in", 8.0, 0.5);
+    conn("#s09-c4", 9.8);
+    e("#s09-h .in", 10.0, 0.5);
+    conn("#s09-c5", 10.6);
+    e("#s09-out .in", 10.8, 0.5);
+
+    // The band slides under everything already built, which is the point:
+    // it reaches both branches rather than sitting beside them.
+    tl.fromTo("#s09-hz", { opacity: 0, scaleX: 0.9 },
+      { opacity: 1, scaleX: 1, duration: 0.7, ease: "power2.out" }, 11.6);
+    e("#s09-hz-lb .in", 12.0, 0.55);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s09"] = tl;
+  </script>
+</template>

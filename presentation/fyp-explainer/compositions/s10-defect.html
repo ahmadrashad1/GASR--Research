@@ -1,0 +1,149 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    /* Two phases, not four stacked beats. The diagnosis holds the frame
+       for the first 38 s and then clears, because the cause is a picture
+       drawn at true scale and it needs the whole frame to be worth
+       drawing at all. */
+    #s10-mod { top: 128px; z-index: 20; }
+    #s10-mod .mod { display: inline-block; margin-right: 20px; }
+    #s10-mod .lab { display: inline-block; vertical-align: 6px; }
+
+    #s10-fail { top: 206px; z-index: 20; }
+    #s10-rank { top: 330px; z-index: 20; }
+    #s10-rank .num { display: inline-block; vertical-align: -4px; }
+    #s10-rank .lab { display: inline-block; margin-left: 18px; }
+    #s10-rank .body { margin-top: 14px; }
+
+    /* One aggregate number says "bad" for a capacity problem and for a
+       representation problem alike, so the error is split into the two
+       things it is made of. */
+    #s10-dec { position: absolute; left: 192px; top: 626px;
+               width: 1536px; z-index: 20; }
+    .s10-g { position: relative; height: 68px; margin-bottom: 16px; }
+    .s10-g .tk { position: absolute; left: 0; top: 20px; width: 700px; height: 22px;
+                 background: var(--panel); }
+    .s10-g .fl { position: absolute; left: 0; top: 20px; height: 22px;
+                 transform-origin: left center; }
+    .s10-g .nm { position: absolute; left: 736px; top: 14px; font-size: 30px;
+                 color: var(--ink); white-space: nowrap; }
+
+    /* 1024 px is the whole [-1, 1] coordinate range the encoder was fed.
+       The displacement bar is that same 1024 px scaled by 0.004 / 2.0,
+       which is 2 px. Nothing here is exaggerated, and the point of the
+       shot is that it does not need to be. */
+    #s10-scale { position: absolute; left: 192px; top: 296px;
+                 width: 1536px; z-index: 20; }
+    #s10-coord { position: absolute; left: 0; top: 30px; width: 1024px; height: 34px;
+                 background: var(--dim); transform-origin: left center; }
+    #s10-coord-lb { position: absolute; left: 1064px; top: 8px; width: 472px; }
+    #s10-disp { position: absolute; left: 0; top: 150px; width: 2px; height: 34px;
+                background: var(--blood); }
+    #s10-disp-lb { position: absolute; left: 1064px; top: 128px; width: 472px; }
+    #s10-mag { position: absolute; left: 0; top: 272px; width: 205px; height: 16px;
+               background: var(--blood); opacity: .45; transform-origin: left center; }
+    #s10-mag-lb { position: absolute; left: 1064px; top: 250px; width: 472px; }
+    #s10-say { position: absolute; left: 192px; top: 700px; width: 1380px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s10" data-width="1920" data-height="1080">
+    <div id="s10-mod" class="col clip" data-hold data-start="0" data-duration="61.65" data-track-index="0">
+      <div class="in"><span class="mod">M5</span><span class="lab">the failure, and the diagnosis</span></div>
+    </div>
+
+    <!-- Phase A, beat 1. One line, alone, for four seconds. -->
+    <div id="s10-fail" class="wide clip" data-hold data-start="1.1" data-duration="37.4" data-track-index="1">
+      <div class="in"><div class="disp">The first fully trained model failed.</div></div>
+    </div>
+
+    <!-- Phase A, beat 2. Not "inaccurate". Collapsed. -->
+    <div id="s10-rank" class="wide clip" data-hold data-start="5.4" data-duration="33.1" data-track-index="2">
+      <div class="in">
+        <span class="num sm">8th</span><span class="lab">of 11 methods &nbsp;·&nbsp; +0.0 % against assuming no motion</span>
+        <div class="body dim">It did not merely score badly. It tracked the static baseline to within <span class="tis">2 %</span> at every horizon, to the fourth decimal place. A model short of capacity does not do that; a model that has collapsed to the conditional mean does exactly that.</div>
+      </div>
+    </div>
+
+    <!-- Phase A, beat 3. Split the error in two. -->
+    <div id="s10-dec" class="clip" data-hold data-start="21.6" data-duration="16.9" data-track-index="3">
+      <div class="in">
+        <div class="s10-g" id="s10-g1">
+          <div class="tk"></div>
+          <div class="fl" style="width: 495px; background: var(--flesh)"></div>
+          <div class="nm">direction &mdash; cosine similarity <span class="tis">0.707</span> &nbsp;<span class="dimc">learned</span></div>
+        </div>
+        <div class="s10-g" id="s10-g2">
+          <div class="tk"></div>
+          <div class="fl" style="width: 14px; background: var(--blood)"></div>
+          <div class="nm red">magnitude &mdash; ratio to truth <b>&asymp; 0</b> &nbsp;<span class="dimc">absent</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase B. The cause, with the frame to itself. -->
+    <div id="s10-scale" class="clip" data-hold data-start="39.2" data-duration="22.45" data-track-index="4">
+      <div class="in">
+        <div id="s10-coord"></div>
+        <div id="s10-coord-lb"><div class="fig dimc">the coordinate the encoder<br />was fed &nbsp;·&nbsp; range &plusmn;1</div></div>
+        <div id="s10-disp"></div>
+        <div id="s10-disp-lb"><div class="fig red">one frame of tissue motion<br />&sigma; &asymp; 0.004 &nbsp;·&nbsp; true scale</div></div>
+        <div id="s10-mag"></div>
+        <div id="s10-mag-lb"><div class="fig dimc">the same motion at &times;100,<br />so it is visible at all</div></div>
+      </div>
+    </div>
+
+    <div id="s10-say" class="clip" data-hold data-start="52.6" data-duration="9.05" data-track-index="5">
+      <div class="in"><div class="body">The quantity to be predicted was being presented as a <span class="red">rounding error</span> on the quantity presenting it.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s10-fail .in", 1.1, 0.6);
+
+    tl.fromTo("#s10-rank .num", { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 5.4);
+    tl.fromTo("#s10-rank .lab", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 6.0);
+    e("#s10-rank .body", 8.4, 0.6);
+
+    // Direction fills nearly all the way; magnitude barely leaves the
+    // origin. The shape of the two bars is the diagnosis.
+    tl.fromTo("#s10-dec .s10-g .tk", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out", stagger: 0.2 }, 21.6);
+    tl.fromTo("#s10-g1 .fl", { scaleX: 0 },
+      { scaleX: 1, duration: 0.9, ease: "power2.out" }, 22.6);
+    tl.fromTo("#s10-g1 .nm", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 23.2);
+    tl.fromTo("#s10-g2 .fl", { scaleX: 0 },
+      { scaleX: 1, duration: 0.5, ease: "power2.out" }, 28.6);
+    tl.fromTo("#s10-g2 .nm", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 29.0);
+
+    // Phase A leaves together, on the beat before the cause is named, so
+    // the scale picture is never competing with the symptoms of it.
+    tl.to(["#s10-fail .in", "#s10-rank .in", "#s10-dec .in"],
+      { opacity: 0, duration: 0.6, ease: "power1.in" }, 37.7);
+
+    // The coordinate runs the full width; the displacement that was hidden
+    // inside it is then placed beneath it, at the same scale.
+    tl.fromTo("#s10-coord", { scaleX: 0 },
+      { scaleX: 1, duration: 1.1, ease: "power2.inOut" }, 39.2);
+    e("#s10-coord-lb", 40.0, 0.5);
+    tl.fromTo("#s10-disp", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 44.4);
+    e("#s10-disp-lb", 44.8, 0.5);
+    tl.fromTo("#s10-mag", { scaleX: 0 },
+      { scaleX: 1, duration: 0.8, ease: "power2.out" }, 48.8);
+    e("#s10-mag-lb", 49.2, 0.5);
+
+    e("#s10-say .in", 52.6, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s10"] = tl;
+  </script>
+</template>

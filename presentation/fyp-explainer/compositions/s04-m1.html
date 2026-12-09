@@ -1,0 +1,116 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s04-mod { top: 148px; z-index: 20; }
+    #s04-mod .mod { display: inline-block; margin-right: 20px; }
+    #s04-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s04-ops { top: 248px; z-index: 20; }
+    #s04-ops .op { margin-bottom: 26px; }
+    #s04-ops .op .t { font-size: 34px; font-weight: 500; color: var(--ink); }
+    #s04-ops .op .w { font-size: 28px; color: var(--dim); margin-top: 4px; }
+    #s04-one { top: 592px; z-index: 20; }
+    #s04-foot { top: 912px; z-index: 20; }
+
+    /* Six plates, one rejected, one masked. Schematic on purpose: there is
+       exactly one real frame in this project's assets and repeating it six
+       times would read as six recordings. */
+    #s04-strip { position: absolute; left: 1272px; top: 262px;
+                 width: 444px; z-index: 20; }
+    .s04-pl { position: relative; display: inline-block; width: 140px; height: 84px;
+              margin: 0 6px 12px 0; background: var(--panel);
+              border: 1px solid var(--rule); vertical-align: top; }
+    .s04-pl.bad { border-color: var(--blood); }
+    /* Both of these are rotated by GSAP in the script, not here: an
+       element GSAP transforms must not carry a CSS transform as well. */
+    .s04-pl .x { position: absolute; left: 50%; top: 50%; width: 2px; height: 96px;
+                 margin: -48px 0 0 -1px; background: var(--blood); }
+    .s04-pl .tool { position: absolute; left: 22px; top: 14px;
+                    width: 16px; height: 62px; background: var(--ink); opacity: .78; }
+    #s04-strip .cap { font-family: var(--mono); font-size: 28px; color: var(--dim);
+                      letter-spacing: .06em; }
+
+    /* The depth prior as a surface, not an icon. */
+    #s04-depth { position: absolute; left: 1272px; top: 560px;
+                 width: 444px; height: 96px; z-index: 20;
+                 background: linear-gradient(100deg, #2a1412 0%, #7a4a40 42%,
+                             #c9b3ae 78%, #f7f3f2 100%); }
+    #s04-depth-lab { position: absolute; left: 1272px; top: 672px;
+                     width: 456px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s04" data-width="1920" data-height="1080">
+    <div id="s04-mod" class="col clip" data-hold data-start="0" data-duration="29.84" data-track-index="0">
+      <div class="in"><span class="mod">M1</span><span class="lab">video preprocessing</span></div>
+    </div>
+
+    <!-- Beat 1: the three operations, each landing on its own clause. -->
+    <div id="s04-ops" class="col clip" data-start="0.9" data-duration="28.94" data-track-index="1">
+      <div class="op"><div class="t">Decode</div><div class="w">every frame, at the recording&rsquo;s native rate</div></div>
+      <div class="op"><div class="t">Reject blur</div><div class="w">variance of Laplacian below threshold &mdash; a smeared frame corrupts both the reconstruction and the trajectory taken from it</div></div>
+      <div class="op"><div class="t">Mask instruments</div><div class="w">so reconstruction is never asked to explain rigid steel as deforming tissue</div></div>
+    </div>
+
+    <div id="s04-strip" class="clip" data-start="1.4" data-duration="28.44" data-track-index="2">
+      <div class="s04-pl"></div>
+      <div class="s04-pl"></div>
+      <div class="s04-pl bad" id="s04-bad"><div class="x"></div></div>
+      <div class="s04-pl"></div>
+      <div class="s04-pl" id="s04-tool"><div class="tool"></div></div>
+      <div class="s04-pl"></div>
+      <div class="cap">kept &nbsp;·&nbsp; <span class="red">rejected</span> &nbsp;·&nbsp; masked</div>
+    </div>
+
+    <!-- Beat 2: one camera, and the prior that makes one camera enough. -->
+    <div id="s04-depth" class="clip" data-start="17.3" data-duration="12.54" data-track-index="3"></div>
+    <div id="s04-depth-lab" class="clip" data-start="17.9" data-duration="11.94" data-track-index="4">
+      <div class="in"><div class="fig dimc">Depth Anything V2<br />monocular depth prior</div></div>
+    </div>
+    <div id="s04-one" class="col clip" data-start="16.8" data-duration="13.04" data-track-index="5">
+      <div class="in">
+        <div class="disp sm">One camera.</div>
+        <div class="body dim" style="margin-top: 12px">No stereo rig, no structured light, no tracker. Nothing is added to the operating theatre that is not already in it.</div>
+      </div>
+    </div>
+
+    <!-- Said here rather than left for an examiner to find. -->
+    <div id="s04-foot" class="wide clip" data-start="24.0" data-duration="5.84" data-track-index="6">
+      <div class="in"><div class="body sm dim">Known cost: dropping blurred frames leaves the survivors unevenly spaced in time. Timing recovered on <span class="tis">7 of 10</span> recordings.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+
+    // One operation per clause of the narration line.
+    e("#s04-ops .op:nth-child(1)", 0.9);
+    e("#s04-ops .op:nth-child(2)", 4.6);
+    e("#s04-ops .op:nth-child(3)", 9.8);
+
+    // The plates arrive as a strip, then the two that are not merely kept
+    // call attention to themselves on the words that name them.
+    tl.fromTo("#s04-strip .s04-pl", { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.35, ease: "power2.out", stagger: 0.09 }, 1.4);
+    gsap.set("#s04-tool .tool", { rotation: 18 });
+    tl.fromTo("#s04-bad .x", { scaleY: 0, opacity: 0, rotation: 45 },
+      { scaleY: 1, opacity: 1, rotation: 45, duration: 0.4, ease: "power3.out" }, 5.2);
+    tl.fromTo("#s04-tool .tool", { opacity: 0 },
+      { opacity: 0.78, duration: 0.4, ease: "power1.out" }, 10.4);
+    tl.fromTo("#s04-strip .cap", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 11.6);
+
+    e("#s04-one .disp", 16.8, 0.55);
+    e("#s04-one .body", 18.6, 0.55);
+    tl.fromTo("#s04-depth", { opacity: 0, scaleY: 0.4 },
+      { opacity: 1, scaleY: 1, duration: 0.8, ease: "power2.out" }, 17.3);
+    e("#s04-depth-lab .in", 17.9, 0.5);
+
+    e("#s04-foot .in", 24.0, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s04"] = tl;
+  </script>
+</template>

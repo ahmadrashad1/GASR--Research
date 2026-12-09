@@ -1,0 +1,76 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s20-mod { top: 128px; z-index: 20; }
+    #s20-mod .mod { display: inline-block; margin-right: 20px; }
+    #s20-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s20-head { top: 192px; z-index: 20; }
+
+    /* Four pairs, each held long enough to be memorised. The question is
+       set in the panel's voice and the answer directly beneath it, because
+       that is the order they will arrive in on the day. */
+    .s20-p { position: absolute; left: 192px; width: 1380px; z-index: 20; }
+    .s20-p .qq { font-weight: 500; font-style: italic; font-size: 33px;
+                 line-height: 1.26; color: var(--blood); }
+    .s20-p .aa { font-size: 28px; line-height: 1.38; color: var(--ink);
+                 margin-top: 12px; }
+    #s20-p1 { top: 280px; }
+    #s20-p2 { top: 452px; }
+    #s20-p3 { top: 624px; }
+    #s20-p4 { top: 796px; }
+  </style>
+
+  <div id="root" data-composition-id="s20" data-width="1920" data-height="1080">
+    <div id="s20-mod" class="col clip" data-hold data-start="0" data-duration="74.92" data-track-index="0">
+      <div class="in"><span class="mod">&mdash;</span><span class="lab">before the viva</span></div>
+    </div>
+    <div id="s20-head" class="wide clip" data-start="1.0" data-duration="73.92" data-track-index="1">
+      <div class="in"><div class="disp sm">Four questions, and the answer to each.</div></div>
+    </div>
+
+    <div id="s20-p1" class="s20-p clip" data-start="6.5" data-duration="68.42" data-track-index="2">
+      <div class="qq">&ldquo;Your reconstruction is not state of the art.&rdquo;</div>
+      <div class="aa">Correct &mdash; 26.37 dB, and published work reports better. It is also irrelevant to the claim: all eleven methods in the comparison ran on <span class="tis">this same reconstruction</span>, so nothing in the ranking depends on it, and Module 10 shows the gain survives being rendered back to real frames.</div>
+    </div>
+
+    <div id="s20-p2" class="s20-p clip" data-start="24.3" data-duration="50.62" data-track-index="3">
+      <div class="qq">&ldquo;Constant velocity beats you at one frame ahead.&rdquo;</div>
+      <div class="aa">It does &mdash; 0.00300 against our 0.00311, and we say so before you do. In pixels that is 0.53 against <span class="tis">0.55</span>: both under half a pixel at the recording&rsquo;s own scale. At two and three frames we lead, and one to three frames is the horizon a controller actually needs.</div>
+    </div>
+
+    <div id="s20-p3" class="s20-p clip" data-start="41.5" data-duration="33.42" data-track-index="4">
+      <div class="qq">&ldquo;Why sixteen million parameters for seven percent?&rdquo;</div>
+      <div class="aa">Because the MLP returns one number and no confidence. Ours returns a distribution: its spread correlates <span class="tis">0.76</span> with the error it makes, and the best of five draws is 24.5 % better than the mean. The sweep also shows it running five times cheaper than we deployed it.</div>
+    </div>
+
+    <div id="s20-p4" class="s20-p clip" data-start="57.8" data-duration="17.12" data-track-index="5">
+      <div class="qq">&ldquo;Ten recordings. One procedure. One institution.&rdquo;</div>
+      <div class="aa">Yes. This is a feasibility study on recorded video; it supports <span class="red">no decision about a patient</span>, and we do not claim otherwise. The leave-one-recording-out study that would quantify the optimism is written, runnable, and the next thing we run.</div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Question, then a beat, then the answer. Never together: the pause is
+    // the part worth rehearsing.
+    const pair = (n, at) => {
+      tl.fromTo(`#s20-p${n} .qq`, { opacity: 0, x: -16 },
+        { opacity: 1, x: 0, duration: 0.55, ease: "power2.out" }, at);
+      tl.fromTo(`#s20-p${n} .aa`, { opacity: 0, y: 14 },
+        { opacity: 1, y: 0, duration: 0.55, ease: "power2.out" }, at + 2.4);
+    };
+
+    tl.fromTo("#s20-head .in", { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 1.0);
+
+    pair(1, 6.5);
+    pair(2, 24.3);
+    pair(3, 41.5);
+    pair(4, 57.8);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s20"] = tl;
+  </script>
+</template>

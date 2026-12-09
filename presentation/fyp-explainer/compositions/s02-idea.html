@@ -1,0 +1,102 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s02-lab  { top: 150px; z-index: 20; }
+    #s02-disp { top: 198px; z-index: 20; }
+    #s02-figs { top: 352px; z-index: 20; }
+    #s02-figs .fig { display: block; margin-bottom: 14px; }
+    #s02-abs  { top: 578px; z-index: 20; }
+    #s02-abs .body { margin-bottom: 10px; }
+    #s02-sup  { top: 788px; z-index: 20; }
+
+    /* 32 columns x 16 rows at a 14 px pitch is exactly 512 marks. The
+       grid is the real anchor count, not a decorative dot field. */
+    #s02-grid { position: absolute; left: 1272px; top: 262px;
+                width: 448px; height: 224px; z-index: 20;
+                background-image: radial-gradient(circle,
+                  var(--flesh) 2.2px, transparent 2.3px);
+                background-size: 14px 14px; background-position: 4px 4px; }
+    #s02-grid-lab { position: absolute; left: 1272px; top: 516px;
+                    width: 456px; z-index: 20; }
+    #s02-grid-lab .fig { display: block; margin-bottom: 10px; }
+  </style>
+
+  <div id="root" data-composition-id="s02" data-width="1920" data-height="1080">
+    <div id="s02-lab" class="col clip" data-hold data-start="0" data-duration="31.91" data-track-index="0">
+      <div class="in"><div class="lab">what we built</div></div>
+    </div>
+    <div id="s02-disp" class="col clip" data-start="1.0" data-duration="30.91" data-track-index="1">
+      <div class="in"><div class="disp">A pipeline of<br />ten modules.</div></div>
+    </div>
+
+    <!-- Beat 1. The corpus, stated plainly and early, because its size is
+         the first thing a panel will ask about. -->
+    <div id="s02-figs" class="col clip" data-start="4.2" data-duration="27.71" data-track-index="2">
+      <div class="in">
+        <span class="fig">10 laparoscopic recordings</span>
+        <span class="fig">2,507 frames</span>
+        <span class="fig">1 camera &nbsp;<span class="dimc">— monocular, nothing added to the theatre</span></span>
+      </div>
+    </div>
+
+    <!-- Beat 2, on the right: the tracked points themselves. -->
+    <div id="s02-grid" class="clip" data-start="10.4" data-duration="21.51" data-track-index="3"></div>
+    <div id="s02-grid-lab" class="clip" data-start="12.2" data-duration="19.71" data-track-index="4">
+      <div class="in">
+        <span class="fig">512 tracked tissue points</span>
+        <span class="fig">horizon <span class="red">k = 1, 2, 3</span> frames ahead</span>
+      </div>
+    </div>
+
+    <!-- Beat 3. The absence is the contribution, so it is drawn as an
+         absence: three things struck out, one thing left standing. -->
+    <div id="s02-abs" class="col clip" data-start="21.5" data-duration="10.41" data-track-index="5">
+      <div class="in">
+        <div class="body strike">surgeon annotation</div>
+        <div class="body strike">instrument and action labels</div>
+        <div class="body strike">clinical ground truth</div>
+      </div>
+    </div>
+    <div id="s02-sup" class="col clip" data-start="26.2" data-duration="5.71" data-track-index="6">
+      <div class="in"><div class="disp sm red">The recording&rsquo;s own future.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: d || 0.55, ease: "power2.out" }, at);
+
+    e("#s02-disp .in", 1.0, 0.6);
+
+    // The three figures arrive as the voice counts them, not together.
+    tl.fromTo("#s02-figs .fig:nth-child(1)", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.45, ease: "power2.out" }, 4.2);
+    tl.fromTo("#s02-figs .fig:nth-child(2)", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.45, ease: "power2.out" }, 5.3);
+    tl.fromTo("#s02-figs .fig:nth-child(3)", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.45, ease: "power2.out" }, 6.6);
+
+    // The 512 marks resolve rather than fade: they are a sampling of a
+    // surface, and that is what settling into place reads as.
+    tl.fromTo("#s02-grid", { opacity: 0, scale: 0.94 },
+      { opacity: 1, scale: 1, duration: 1.2, ease: "power2.out" }, 10.4);
+    tl.fromTo("#s02-grid-lab .fig:nth-child(1)", { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 12.2);
+    tl.fromTo("#s02-grid-lab .fig:nth-child(2)", { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 15.4);
+
+    // Each absent label is struck as it is named.
+    tl.fromTo("#s02-abs .body:nth-child(1)", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 21.5);
+    tl.fromTo("#s02-abs .body:nth-child(2)", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 22.5);
+    tl.fromTo("#s02-abs .body:nth-child(3)", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 23.5);
+    e("#s02-sup .in", 26.2, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s02"] = tl;
+  </script>
+</template>

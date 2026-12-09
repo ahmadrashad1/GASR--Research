@@ -1,0 +1,115 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s05-mod { top: 148px; z-index: 20; }
+    #s05-mod .mod { display: inline-block; margin-right: 20px; }
+    #s05-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s05-head { top: 240px; z-index: 20; }
+    #s05-how  { top: 384px; z-index: 20; }
+    #s05-how .fig { display: block; margin-bottom: 12px; }
+    #s05-num  { top: 554px; z-index: 20; }
+    #s05-sub  { top: 700px; z-index: 20; }
+    #s05-sub .fig { display: block; margin-bottom: 10px; }
+    #s05-foot { top: 892px; z-index: 20; }
+
+    /* The field itself: a static set of Gaussians that the deformation
+       network displaces. The ellipses are hand-placed so the displacement
+       at beat two is a real re-evaluation of the same cloud. */
+    #s05-cloud { position: absolute; left: 1272px; top: 250px;
+                 width: 456px; height: 420px; z-index: 20; }
+    .s05-g { position: absolute; border-radius: 50%; background: var(--flesh); }
+    #s05-def-lab { position: absolute; left: 1272px; top: 700px;
+                   width: 456px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s05" data-width="1920" data-height="1080">
+    <div id="s05-mod" class="col clip" data-hold data-start="0" data-duration="27.17" data-track-index="0">
+      <div class="in"><span class="mod">M2</span><span class="lab">dynamic 4D gaussian reconstruction</span></div>
+    </div>
+
+    <!-- Beat 1 -->
+    <div id="s05-head" class="col clip" data-start="0.9" data-duration="26.27" data-track-index="1">
+      <div class="in"><div class="disp sm">A static cloud,<br />bent through time.</div></div>
+    </div>
+    <div id="s05-how" class="col clip" data-start="4.4" data-duration="22.77" data-track-index="2">
+      <div class="in">
+        <span class="fig">EndoGaussian &nbsp;·&nbsp; 20,000 iterations per scene</span>
+        <span class="fig">photometric loss, regularised by the depth prior</span>
+        <span class="fig dimc">canonical position + time &rarr; a positional offset</span>
+      </div>
+    </div>
+
+    <div id="s05-cloud" class="clip" data-start="1.6" data-duration="25.57" data-track-index="3">
+      <div class="in">
+      <div class="s05-g" style="left:  34px; top:  58px; width: 96px; height: 62px; opacity: .54"></div>
+      <div class="s05-g" style="left: 148px; top:  22px; width: 72px; height: 54px; opacity: .40"></div>
+      <div class="s05-g" style="left: 246px; top:  74px; width: 118px; height: 70px; opacity: .58"></div>
+      <div class="s05-g" style="left:  78px; top: 162px; width: 132px; height: 82px; opacity: .46"></div>
+      <div class="s05-g" style="left: 228px; top: 196px; width: 88px; height: 60px; opacity: .52"></div>
+      <div class="s05-g" style="left: 330px; top: 164px; width: 70px; height: 50px; opacity: .36"></div>
+      <div class="s05-g" style="left:  46px; top: 282px; width: 104px; height: 66px; opacity: .50"></div>
+      <div class="s05-g" style="left: 174px; top: 308px; width: 124px; height: 74px; opacity: .44"></div>
+      <div class="s05-g" style="left: 306px; top: 278px; width: 86px; height: 58px; opacity: .56"></div>
+      </div>
+    </div>
+    <div id="s05-def-lab" class="clip" data-start="8.6" data-duration="18.57" data-track-index="4">
+      <div class="in"><div class="fig dimc">the deformation network,<br />re-evaluating the same cloud</div></div>
+    </div>
+
+    <!-- Beat 2: the number, said out loud rather than buried. -->
+    <div id="s05-num" class="col clip" data-start="11.9" data-duration="15.27" data-track-index="5">
+      <div class="in"><span class="num sm">26.37</span><span class="disp sm dimc">&nbsp;dB</span></div>
+    </div>
+    <div id="s05-sub" class="col clip" data-start="13.6" data-duration="13.57" data-track-index="6">
+      <div class="in">
+        <span class="fig dimc">mean PSNR across all 10 recordings</span>
+        <span class="fig">best scene <span class="red">30.71 dB</span> &nbsp;·&nbsp; SSIM 0.8508 &nbsp;·&nbsp; 16.9 min per scene</span>
+      </div>
+    </div>
+
+    <!-- The answer to the question this number invites, given before the
+         question is asked. -->
+    <div id="s05-foot" class="wide clip" data-start="20.4" data-duration="6.77" data-track-index="7">
+      <div class="in"><div class="body sm dim">An upstream dependency, not the contribution: every method in Module 7 ran on <span class="tis">this same reconstruction</span>.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s05-head .in", 0.9, 0.6);
+
+    // The static cloud assembles, then the deformation network displaces
+    // every Gaussian: same identities, new positions. Each offset is a
+    // fixed value, so the shot is identical on every render.
+    // The container carries the fade so each Gaussian keeps the opacity it
+    // was authored with; only scale is staggered.
+    tl.fromTo("#s05-cloud .in", { opacity: 0 },
+      { opacity: 1, duration: 0.6, ease: "power1.out" }, 1.6);
+    tl.fromTo("#s05-cloud .s05-g", { scale: 0.72 },
+      { scale: 1, duration: 0.55, ease: "power2.out", stagger: 0.07 }, 1.6);
+
+    e("#s05-how .fig:nth-child(1)", 4.4, 0.45);
+    e("#s05-how .fig:nth-child(2)", 5.8, 0.45);
+    e("#s05-how .fig:nth-child(3)", 7.6, 0.45);
+
+    const off = [[7, -9], [-5, 11], [12, 6], [-9, -7], [6, 13],
+                 [-11, 4], [9, -12], [-6, 8], [13, -5]];
+    tl.to("#s05-cloud .s05-g", {
+      x: (i) => off[i][0], y: (i) => off[i][1],
+      duration: 1.6, ease: "sine.inOut"
+    }, 8.6);
+    e("#s05-def-lab .in", 8.9, 0.5);
+
+    e("#s05-num .in", 11.9, 0.6);
+    e("#s05-sub .fig:nth-child(1)", 13.6, 0.45);
+    e("#s05-sub .fig:nth-child(2)", 15.0, 0.45);
+    e("#s05-foot .in", 20.4, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s05"] = tl;
+  </script>
+</template>

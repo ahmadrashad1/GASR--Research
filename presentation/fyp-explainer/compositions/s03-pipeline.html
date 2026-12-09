@@ -1,0 +1,87 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    /* The only complete diagram in the film. Ten rows in order, because
+       this genuinely is a sequence — which is the one case where numbering
+       the steps is information rather than decoration. */
+    .s03-band { position: absolute; left: 192px; width: 1536px; z-index: 20; }
+    .s03-band .lab { margin-bottom: 10px; }
+    .s03-r { display: flex; align-items: baseline; gap: 22px;
+             padding: 4px 0; border-bottom: 1px solid var(--rule); }
+    .s03-r .id { font-family: var(--mono); font-weight: 600; font-size: 28px;
+                 color: var(--flesh); width: 62px; flex: none; }
+    .s03-r .nm { font-size: 28px; color: var(--ink); width: 470px; flex: none; }
+    .s03-r .ot { font-size: 28px; color: var(--dim); flex: 1; line-height: 1.3; }
+
+    #s03-a { top: 184px; }
+    #s03-b { top: 440px; }
+    #s03-c { top: 600px; }
+
+    #s03-spine { position: absolute; left: 192px; top: 884px;
+                 width: 1536px; height: 2px; background: var(--blood);
+                 transform-origin: left center; z-index: 20; }
+    #s03-foot { top: 908px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s03" data-width="1920" data-height="1080">
+    <!-- Band one: the four modules that make training data out of video. -->
+    <div id="s03-a" class="s03-band clip" data-hold data-start="0" data-duration="14.36" data-track-index="0">
+      <div class="lab">four modules &mdash; video into training data</div>
+      <div class="s03-r"><span class="id">M1</span><span class="nm">Video preprocessing</span><span class="ot">frames, tool masks, depth prior</span></div>
+      <div class="s03-r"><span class="id">M2</span><span class="nm">Dynamic 4D Gaussian reconstruction</span><span class="ot">a deformable Gaussian field</span></div>
+      <div class="s03-r"><span class="id">M3</span><span class="nm">4D geometry extraction</span><span class="ot">512 identity-preserving trajectories</span></div>
+      <div class="s03-r"><span class="id">M4</span><span class="nm">Self-supervised windowing</span><span class="ot">5,233 train &nbsp;/&nbsp; 1,298 held out</span></div>
+    </div>
+
+    <!-- Band two: the model. -->
+    <div id="s03-b" class="s03-band clip" data-start="3.6" data-duration="10.76" data-track-index="1">
+      <div class="lab">two modules &mdash; learn, then query</div>
+      <div class="s03-r"><span class="id">M5</span><span class="nm">Conditional diffusion model</span><span class="ot">a trained checkpoint, six gates passed</span></div>
+      <div class="s03-r"><span class="id">M6</span><span class="nm">Prediction, rollout, uncertainty</span><span class="ot">forecasts with a confidence</span></div>
+    </div>
+
+    <!-- Band three: everything whose job is to try to break the claim. -->
+    <div id="s03-c" class="s03-band clip" data-start="5.8" data-duration="8.56" data-track-index="2">
+      <div class="lab">four modules &mdash; measure it, show it, attack it</div>
+      <div class="s03-r"><span class="id">M7</span><span class="nm">Baseline comparison</span><span class="ot">11 methods, one budget, paired statistics</span></div>
+      <div class="s03-r"><span class="id">M8</span><span class="nm">Hyperparameter and cost study</span><span class="ot">what the configuration is worth</span></div>
+      <div class="s03-r"><span class="id">M9</span><span class="nm">Demonstrator export</span><span class="ot">a viewer that opens offline</span></div>
+      <div class="s03-r"><span class="id">M10</span><span class="nm">Image-space validation</span><span class="ot">the check that does not trust the geometry</span></div>
+    </div>
+
+    <div id="s03-spine" class="clip" data-start="9.9" data-duration="4.46" data-track-index="3"></div>
+    <div id="s03-foot" class="wide clip" data-start="10.3" data-duration="4.06" data-track-index="4">
+      <div class="in"><div class="lab dim">end to end, in order, from here</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Each band's heading, then its rows top-down 0.18 s apart: a list
+    // read in order, never a finished diagram dropped on screen at once.
+    const band = (sel, at) => {
+      tl.fromTo(sel + " .lab", { opacity: 0, y: 12 },
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, at);
+      tl.fromTo(sel + " .s03-r", { opacity: 0, x: -16 },
+        { opacity: 1, x: 0, duration: 0.4, ease: "power2.out", stagger: 0.18 }, at + 0.3);
+    };
+    // The first band's heading is on screen at the cut, so no scene in
+    // this film opens on an empty frame; only its rows are timed.
+    tl.fromTo("#s03-a .s03-r", { opacity: 0, x: -16 },
+      { opacity: 1, x: 0, duration: 0.4, ease: "power2.out", stagger: 0.18 }, 1.2);
+    band("#s03-b", 3.6);
+    band("#s03-c", 5.8);
+
+    // One rule draws under the whole thing as the voice says "the whole
+    // system" — the only moment the three bands read as one object.
+    tl.fromTo("#s03-spine", { scaleX: 0 },
+      { scaleX: 1, duration: 1.1, ease: "power2.inOut" }, 9.9);
+    tl.fromTo("#s03-foot .in", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 10.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s03"] = tl;
+  </script>
+</template>

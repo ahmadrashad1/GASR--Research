@@ -1,0 +1,77 @@
+{
+  "voice": "f91cc0b0eea44f8391f080d2de079ea2",
+  "lang": "en",
+  "lines": [
+    { "id": "l01", "text": "A surgeon's camera only ever shows the past. By the time a frame reaches the screen, the tissue in it has already moved." },
+    { "id": "l02", "text": "Every deformation method in this field is retrospective. It describes motion that has already happened." },
+    { "id": "l03", "text": "Our project asks the next question. Where will this tissue be, three frames from now? And how sure can we be?" },
+
+    { "id": "l04", "text": "The answer is a pipeline of ten modules, built on ten real laparoscopic recordings and two and a half thousand frames." },
+    { "id": "l05", "text": "It rebuilds the scene as a deforming three-dimensional field, tracks five hundred and twelve points of tissue through it, and forecasts where every one of them is going." },
+    { "id": "l06", "text": "No surgeon labelled anything. No instrument annotation, no clinical ground truth. The supervision is the recording's own future." },
+
+    { "id": "l07", "text": "Four modules turn video into training data. Two learn and query the model. Four more measure it, show it, and attack it." },
+    { "id": "l08", "text": "Here is the whole system. We will walk it end to end." },
+
+    { "id": "l09", "text": "Module one prepares the video. Frames are decoded, motion-blurred frames rejected, and surgical instruments masked out, so that reconstruction is never asked to explain a rigid steel tool as deforming tissue." },
+    { "id": "l10", "text": "A monocular depth prior supplies the geometry a single camera cannot. One camera. No stereo rig, no structured light, nothing added to the operating theatre." },
+
+    { "id": "l11", "text": "Module two reconstructs the scene. A static cloud of Gaussians carries colour and shape, and a deformation network bends that cloud through time." },
+    { "id": "l12", "text": "Across ten recordings this reaches twenty-six point four decibels, and thirty point seven on the best scene. We do not need a record-setting reconstruction here. We need geometry stable enough to track." },
+
+    { "id": "l13", "text": "Module three turns a field into trajectories. Five hundred and twelve anchors are spread across the tissue surface by farthest-point sampling, then pushed through the deformation network at every single timestep." },
+    { "id": "l14", "text": "The property that matters is identity. Anchor forty-one in this frame, and anchor forty-one in the next, are the same piece of tissue. That is what makes the error we report mean something." },
+
+    { "id": "l15", "text": "Module four cuts those trajectories into training examples. Thirty-two frames of context, with the answer taken one, two or three frames later." },
+    { "id": "l16", "text": "Five thousand two hundred and thirty-three training windows, and twelve hundred and ninety-eight held back. The split is by time, never shuffled, because overlapping windows would leak the answer." },
+
+    { "id": "l17", "text": "Module five is the model itself. Sixteen million parameters of conditional diffusion, and one deliberate decision about what it is asked to predict." },
+    { "id": "l18", "text": "It does not predict position. It predicts the correction to constant-velocity extrapolation. So a model that outputs nothing at all is already a competent physics baseline, and everything it learns on top of that is pure gain." },
+    { "id": "l19", "text": "Two encoders. A transformer attending along time, for each point separately. Two cross-attention stages running in opposite directions. And a learned horizon embedding, so one model can answer one, two or three frames on request." },
+
+    { "id": "l20", "text": "And the first fully trained version of that model failed." },
+    { "id": "l21", "text": "It placed eighth of eleven. Worse than that, it matched the do-nothing baseline to four decimal places at every horizon. A model short of capacity does not do that. A model that has collapsed to the mean does exactly that." },
+    { "id": "l22", "text": "So we decomposed the error into direction and magnitude. The direction was right: cosine similarity, zero point seven one. The magnitude contributed nothing at all. The information was arriving. The network could not act on it." },
+    { "id": "l23", "text": "The cause was the input. We were feeding the encoder absolute coordinates. In a scene normalised to plus or minus one, a single frame of tissue motion has a standard deviation near four thousandths. Under one percent of the number carrying it. We were presenting the answer as a rounding error on the question." },
+    { "id": "l24", "text": "The repair was representation, not architecture. Feed the encoder motion relative to the latest frame, rescaled to unit variance, and keep absolute position as a separate anchor. Retrained once, the model recovered its magnitude, and went from eighth of eleven to first." },
+
+    { "id": "l25", "text": "So how do we know the trained model is sound, and not just lucky on one number? Module five ships six quality gates, and the checkpoint we report passes all six." },
+    { "id": "l26", "text": "Gate one: the loss genuinely converged. Gate two: across all twelve hundred and ninety-eight held-out windows it beats the static baseline by nineteen point five percent, and constant velocity by eight point three. Gate three: the samples are really diverse. It is a generative model, not a regressor in disguise." },
+    { "id": "l27", "text": "Gate four: accuracy is flat in the number of denoising steps, which is what licenses running it at twenty. Gate five: it wins at every horizon, not only on the average. And gate six: the predicted displacement points the same way as the true one. The signal is in the motion, not in the carrier." },
+    { "id": "l28", "text": "Six gates, six passes. That is the checkpoint everything after this point is measured on." },
+
+    { "id": "l29", "text": "Module six runs the model. Twenty denoising steps, four samples averaged, because the metric scores a point prediction, and the mean of the distribution is what minimises it." },
+    { "id": "l30", "text": "It also does three things no baseline in our comparison can do. It rolls forward ten steps. It draws five different futures from one context and reports their spread. And it corrects a small systematic magnitude bias, separately at each horizon." },
+    { "id": "l31", "text": "That spread is not decoration. It correlates zero point seven six with the error the model actually makes. The model knows when it is guessing." },
+
+    { "id": "l32", "text": "Module seven is the comparison study, and this is the slide to have on screen when the panel asks what it is worth." },
+    { "id": "l33", "text": "Eleven methods. Identical inputs, identical optimiser, identical epoch budget, each one scored at its own best checkpoint. Five closed-form predictors, five learned ones, and ours." },
+    { "id": "l34", "text": "Ours finishes first. Twenty point six percent better than assuming the tissue does not move. Nine point one percent better than constant velocity. And seven point three percent better than the strongest learned rival, an MLP that had exactly the same data and the same budget." },
+
+    { "id": "l35", "text": "Twelve hundred windows drawn from ten recordings are not independent, so we paired the test across recordings. An exact Wilcoxon signed-rank test gives p equals zero point zero one, and every comparison survives Holm correction at worst zero point zero one four." },
+    { "id": "l36", "text": "And it is not one lucky scene. Our model beats the static baseline on ten recordings out of ten, by a median of twenty-one percent, and by as much as eighty-three percent on the cleanest one." },
+
+    { "id": "l37", "text": "Module eight asks what the configuration costs. Sweeping denoising steps against sample count turned up something useful. Two steps with eight samples is slightly more accurate than the setting we deployed, at one fifth of the compute." },
+    { "id": "l38", "text": "Five times faster inference, already available, for free. It is the first thing we would change on the road to real time." },
+
+    { "id": "l39", "text": "Module nine is the demonstrator, and this is the thing you will actually drive in the demo. Seven scenes, from what the endoscope sees, through to the limits we have not cleared yet." },
+    { "id": "l40", "text": "One HTML file. It opens by double-click, with no server, no installation, and the wifi switched off. Alongside it, a local inference server runs the very same checkpoint the report quotes." },
+
+    { "id": "l41", "text": "Which leaves the hardest question anybody can put to us. The model was trained against the reconstruction's own output. Has it learned tissue motion, or has it learned the reconstruction's artefacts?" },
+    { "id": "l42", "text": "Module ten answers it by leaving the geometry entirely. We render the predicted scene and compare it against the real future frame. Inside the tissue mask, the prediction gains a median zero point six five decibels over the static frame, on nine of ten recordings, at p equals zero point zero zero four." },
+    { "id": "l43", "text": "That is a gain the supervision target cannot explain. The motion is real." },
+
+    { "id": "l44", "text": "So, four questions to expect in the viva, and the answer to each one." },
+    { "id": "l45", "text": "Your reconstruction is not state of the art. Correct, and irrelevant to the claim. Every baseline we beat ran on the same reconstruction, so the comparison is internally fair, and module ten shows the gain survives rendering anyway." },
+    { "id": "l46", "text": "Constant velocity beats you at one frame. By one ten-thousandth, and we say so before you do. At one frame our error is half a pixel. At two and three frames we lead, and that is exactly the horizon a controller needs." },
+    { "id": "l47", "text": "Why sixteen million parameters for seven percent? Because the MLP returns one number and no confidence. Ours returns a calibrated distribution, and the best of five draws is twenty-four percent better than the mean." },
+    { "id": "l48", "text": "And: ten recordings, one procedure, one institution. Yes. This is a feasibility study on recorded video, it supports no decision about a patient, and the leave-one-recording-out study is written and ready to run." },
+
+    { "id": "l49", "text": "Ten modules. One claim, and it fits in a single line." },
+    { "id": "l50", "text": "From monocular surgical video, with no clinical labels at all, tissue motion one to three frames ahead can be predicted better than any baseline we could find. And the system knows how far to trust itself." }
+  ],
+  "bgm": {
+    "mode": "retrieve",
+    "query": "sparse restrained underscore, low sustained strings and soft piano, slow and precise, clinical, no drums, no build, 70 bpm"
+  }
+}

@@ -1,0 +1,130 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s07-mod { top: 148px; z-index: 20; }
+    #s07-mod .mod { display: inline-block; margin-right: 20px; }
+    #s07-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s07-head { top: 232px; z-index: 20; }
+
+    /* One window, drawn at 38 px a frame so the 32 frames of context and
+       the three horizons are the same object at the same scale. */
+    #s07-strip { position: absolute; left: 192px; top: 372px;
+                 width: 1536px; height: 68px; z-index: 20; }
+    #s07-ctx { position: absolute; left: 0; top: 0; width: 1216px; height: 68px;
+               background-color: var(--panel);
+               background-image: repeating-linear-gradient(90deg,
+                 var(--rule) 0 1px, transparent 1px 38px);
+               transform-origin: left center; }
+    .s07-tg { position: absolute; top: 0; width: 9px; height: 68px;
+              background: var(--blood); }
+    #s07-fut { position: absolute; left: 1330px; top: 0; width: 206px; height: 68px;
+               background-image: repeating-linear-gradient(90deg,
+                 var(--rule) 0 1px, transparent 1px 38px); }
+    #s07-cap-ctx { position: absolute; left: 192px; top: 456px; width: 1216px; z-index: 20; }
+    #s07-cap-tg  { position: absolute; left: 1408px; top: 456px; width: 320px; z-index: 20; }
+
+    /* The split. The reason is on screen with it, because "why not
+       shuffled" is the question this slide exists to answer. */
+    #s07-split { position: absolute; left: 192px; top: 596px;
+                 width: 1536px; height: 34px; z-index: 20;
+                 background: var(--panel); }
+    #s07-split-held { position: absolute; left: 1228.8px; top: 0;
+                      width: 307.2px; height: 34px; background: var(--flesh);
+                      opacity: .5; }
+    #s07-split-cut { position: absolute; left: 1228.8px; top: -14px;
+                     width: 2px; height: 62px; background: var(--blood); }
+    #s07-split-lab { position: absolute; left: 192px; top: 646px;
+                     width: 1536px; z-index: 20;
+                     display: flex; justify-content: space-between; }
+    #s07-nums { top: 716px; z-index: 20; }
+    #s07-nums .fig { display: block; margin-bottom: 11px; }
+    #s07-foot { top: 904px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s07" data-width="1920" data-height="1080">
+    <div id="s07-mod" class="col clip" data-hold data-start="0" data-duration="26.34" data-track-index="0">
+      <div class="in"><span class="mod">M4</span><span class="lab">self-supervised deformation sequences</span></div>
+    </div>
+    <div id="s07-head" class="col clip" data-start="0.9" data-duration="25.44" data-track-index="1">
+      <div class="in"><div class="disp sm">The label is the recording&rsquo;s own future.</div></div>
+    </div>
+
+    <!-- Beat 1: the window -->
+    <div id="s07-strip" class="clip" data-start="3.0" data-duration="23.34" data-track-index="2">
+      <div class="in">
+        <div id="s07-ctx"></div>
+        <div class="s07-tg" style="left: 1231px"></div>
+        <div class="s07-tg" style="left: 1269px"></div>
+        <div class="s07-tg" style="left: 1307px"></div>
+        <div id="s07-fut"></div>
+      </div>
+    </div>
+    <div id="s07-cap-ctx" class="clip" data-start="4.2" data-duration="22.14" data-track-index="3">
+      <div class="in"><div class="fig dimc">32 frames of context</div></div>
+    </div>
+    <div id="s07-cap-tg" class="clip" data-start="6.4" data-duration="19.94" data-track-index="4">
+      <div class="in"><div class="fig red">k = 1 &middot; 2 &middot; 3</div></div>
+    </div>
+
+    <!-- Beat 2: the split, then the counts -->
+    <div id="s07-split" class="clip" data-start="12.1" data-duration="14.24" data-track-index="5">
+      <div class="in">
+        <div id="s07-split-held"></div>
+        <div id="s07-split-cut"></div>
+      </div>
+    </div>
+    <div id="s07-split-lab" class="clip" data-start="13.2" data-duration="13.14" data-track-index="6">
+      <div class="in" style="display: flex; width: 100%; justify-content: space-between">
+        <span class="fig dimc">first 80 % &mdash; training</span>
+        <span class="fig tis">last 20 % &mdash; held out</span>
+      </div>
+    </div>
+    <div id="s07-nums" class="col clip" data-start="15.4" data-duration="10.94" data-track-index="7">
+      <div class="in">
+        <span class="fig"><span class="red">5,233</span> training windows</span>
+        <span class="fig"><span class="red">1,298</span> held back</span>
+        <span class="fig dimc">Savitzky&ndash;Golay order 2 &nbsp;·&nbsp; each recording&rsquo;s targets divided by its own displacement scale</span>
+      </div>
+    </div>
+    <div id="s07-foot" class="wide clear clip" data-start="20.4" data-duration="5.94" data-track-index="8">
+      <div class="in"><div class="body sm dim">Split by time, never shuffled: windows overlap by 31 of 32 frames, so a shuffle leaks the answer.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s07-head .in", 0.9, 0.6);
+
+    // The context window fills left to right at a frame a beat, then the
+    // three horizons land past its end, one per number the voice says.
+    tl.fromTo("#s07-strip .in", { opacity: 0 },
+      { opacity: 1, duration: 0.3, ease: "power1.out" }, 3.0);
+    tl.fromTo("#s07-ctx", { scaleX: 0 },
+      { scaleX: 1, duration: 1.1, ease: "power2.out" }, 3.0);
+    tl.fromTo("#s07-fut", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 4.0);
+    e("#s07-cap-ctx .in", 4.2, 0.5);
+    tl.fromTo("#s07-strip .s07-tg", { scaleY: 0, opacity: 0 },
+      { scaleY: 1, opacity: 1, duration: 0.3, ease: "power3.out", stagger: 0.42 }, 6.4);
+    e("#s07-cap-tg .in", 6.4, 0.5);
+
+    // The split: the bar, then the cut landing on it.
+    tl.fromTo("#s07-split .in", { opacity: 0 },
+      { opacity: 1, duration: 0.45, ease: "power1.out" }, 12.1);
+    tl.fromTo("#s07-split-cut", { scaleY: 0 },
+      { scaleY: 1, duration: 0.4, ease: "power3.out" }, 13.0);
+    e("#s07-split-lab .in", 13.2, 0.5);
+
+    e("#s07-nums .fig:nth-child(1)", 15.4, 0.45);
+    e("#s07-nums .fig:nth-child(2)", 16.6, 0.45);
+    e("#s07-nums .fig:nth-child(3)", 18.0, 0.45);
+    e("#s07-foot .in", 20.4, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s07"] = tl;
+  </script>
+</template>

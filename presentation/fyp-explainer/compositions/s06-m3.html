@@ -1,0 +1,112 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s06-mod { top: 148px; z-index: 20; }
+    #s06-mod .mod { display: inline-block; margin-right: 20px; }
+    #s06-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s06-head { top: 240px; z-index: 20; }
+    #s06-how  { top: 330px; z-index: 20; }
+    #s06-how .fig { display: block; margin-bottom: 12px; }
+
+    /* The same 32 x 16 grid the film has used since s02, so the viewer
+       recognises the anchors rather than meeting a new picture. */
+    #s06-grid { position: absolute; left: 1272px; top: 262px;
+                width: 448px; height: 224px; z-index: 20;
+                background-image: radial-gradient(circle,
+                  var(--flesh) 2.2px, transparent 2.3px);
+                background-size: 14px 14px; background-position: 4px 4px; }
+    #s06-grid-lab { position: absolute; left: 1272px; top: 512px;
+                    width: 456px; z-index: 20; }
+
+    /* Identity, drawn: the same canonical point at two times. */
+    #s06-id { position: absolute; left: 192px; top: 520px;
+              width: 1024px; height: 230px; z-index: 22; }
+    .s06-fr { position: absolute; top: 0; width: 330px; height: 200px;
+              background: var(--panel); border: 1px solid var(--rule); }
+    .s06-fr .t { position: absolute; left: 14px; top: 10px;
+                 font-family: var(--mono); font-size: 28px; letter-spacing: .08em;
+                 color: var(--dim); }
+    .s06-dot { position: absolute; width: 13px; height: 13px; border-radius: 50%;
+               background: var(--blood); }
+    #s06-link { position: absolute; left: 404px; top: 128px; width: 170px; height: 2px;
+                background: var(--blood); opacity: .5; transform-origin: left center; }
+    #s06-say { top: 790px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s06" data-width="1920" data-height="1080">
+    <div id="s06-mod" class="col clip" data-hold data-start="0" data-duration="29.27" data-track-index="0">
+      <div class="in"><span class="mod">M3</span><span class="lab">4D geometry extraction</span></div>
+    </div>
+
+    <!-- Beat 1 -->
+    <div id="s06-head" class="col clip" data-start="0.9" data-duration="28.37" data-track-index="1">
+      <div class="in"><div class="disp sm">A field is not a trajectory.</div></div>
+    </div>
+    <div id="s06-how" class="col clip" data-start="3.6" data-duration="25.67" data-track-index="2">
+      <div class="in">
+        <span class="fig">512 anchors chosen by farthest-point sampling</span>
+        <span class="fig dimc">spread over the tissue surface, not clustered where Gaussians happen to be dense</span>
+        <span class="fig">propagated through the deformation network at every timestep</span>
+      </div>
+    </div>
+
+    <div id="s06-grid" class="clip" data-start="5.4" data-duration="23.87" data-track-index="3"></div>
+    <div id="s06-grid-lab" class="clip" data-start="7.0" data-duration="22.27" data-track-index="4">
+      <div class="in"><div class="fig dimc">512 anchors<br />in the canonical frame</div></div>
+    </div>
+
+    <!-- Beat 2. The one property the whole metric rests on. The root's
+         tracked anchor enters at this moment too, in the lower right. -->
+    <div id="s06-id" class="clip" data-start="15.0" data-duration="14.27" data-track-index="5">
+      <div class="in">
+        <div class="s06-fr" style="left: 0px" id="s06-f1">
+          <div class="t">frame t</div>
+          <div class="s06-dot" style="left: 116px; top: 104px" id="s06-d1"></div>
+        </div>
+        <div class="s06-fr" style="left: 574px" id="s06-f2">
+          <div class="t">frame t + 1</div>
+          <div class="s06-dot" style="left: 141px; top: 86px" id="s06-d2"></div>
+        </div>
+        <div id="s06-link"></div>
+      </div>
+    </div>
+    <div id="s06-say" class="col clip" data-start="15.57" data-duration="13.7" data-track-index="6">
+      <div class="in">
+        <div class="disp sm"><span class="red">Anchor 41</span>, twice.</div>
+        <div class="body dim" style="margin-top: 12px">The same canonical point, evaluated at two times. Mean Point Error is only meaningful because of it &mdash; and it is why our metric can see an error that Chamfer Distance hides.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s06-head .in", 0.9, 0.6);
+    e("#s06-how .fig:nth-child(1)", 3.6, 0.45);
+    e("#s06-how .fig:nth-child(2)", 5.1, 0.45);
+    e("#s06-how .fig:nth-child(3)", 9.4, 0.45);
+
+    tl.fromTo("#s06-grid", { opacity: 0, scale: 0.94 },
+      { opacity: 1, scale: 1, duration: 1.0, ease: "power2.out" }, 5.4);
+    e("#s06-grid-lab .in", 7.0, 0.5);
+
+    // Two frames, then the one dot in each, then the line that says they
+    // are the same piece of tissue. The line is the claim, so it draws
+    // last and on the word "same".
+    tl.fromTo("#s06-id .s06-fr", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out", stagger: 0.22 }, 15.0);
+    tl.fromTo("#s06-id .s06-dot", { scale: 0, opacity: 0 },
+      { scale: 1, opacity: 1, duration: 0.4, ease: "power3.out", stagger: 0.3 }, 16.2);
+    tl.fromTo("#s06-link", { scaleX: 0 },
+      { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, 18.6);
+
+    e("#s06-say .disp", 15.57, 0.55);
+    e("#s06-say .body", 19.4, 0.55);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s06"] = tl;
+  </script>
+</template>

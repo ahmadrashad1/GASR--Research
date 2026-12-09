@@ -1,0 +1,130 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s08-mod { top: 148px; z-index: 20; }
+    #s08-mod .mod { display: inline-block; margin-right: 20px; }
+    #s08-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s08-num { top: 212px; z-index: 20; }
+    #s08-figs { top: 376px; z-index: 20; }
+    #s08-figs .fig { display: block; margin-bottom: 12px; }
+
+    #s08-turn { top: 580px; z-index: 20; }
+    #s08-turn .body { margin-bottom: 8px; }
+
+    /* The target choice, drawn on the metric's own axis: what the model
+       gets for emitting nothing, before and after, and what it reaches
+       having learned. Error increases to the right. */
+    #s08-ax { position: absolute; left: 192px; top: 772px;
+              width: 1536px; height: 2px; background: var(--rule); z-index: 20;
+              transform-origin: left center; }
+    .s08-mk { position: absolute; top: 756px; width: 2px; height: 34px; z-index: 21; }
+    .s08-lb { position: absolute; top: 802px; width: 330px; z-index: 21;
+              font-family: var(--mono); font-size: 28px; line-height: 1.3; }
+    /* 812 px is the constant-velocity mark, 1421 px the static one; the
+       bar is drawn from the right so the gesture runs the way the floor
+       moved. */
+    #s08-shift { position: absolute; left: 812px; top: 730px;
+                 width: 609px; height: 2px; background: var(--blood); opacity: .45;
+                 z-index: 20; transform-origin: right center; }
+    #s08-shift-lb { position: absolute; left: 812px; top: 686px; width: 620px;
+                    z-index: 21; text-align: right; }
+  </style>
+
+  <div id="root" data-composition-id="s08" data-width="1920" data-height="1080">
+    <div id="s08-mod" class="col clip" data-hold data-start="0" data-duration="29.15" data-track-index="0">
+      <div class="in"><span class="mod">M5</span><span class="lab">conditional diffusion model</span></div>
+    </div>
+
+    <!-- Beat 1: the model, by the numbers. -->
+    <div id="s08-num" class="col clip" data-start="0.9" data-duration="28.25" data-track-index="1">
+      <div class="in"><span class="num sm">16,318,467</span><span class="lab">&nbsp;&nbsp;parameters</span></div>
+    </div>
+    <div id="s08-figs" class="col clip" data-start="4.0" data-duration="25.15" data-track-index="2">
+      <div class="in">
+        <span class="fig">cosine schedule over 500 diffusion steps</span>
+        <span class="fig">velocity parameterisation &mdash; <span class="dimc">at this displacement scale, predicting the noise is numerically ill-conditioned</span></span>
+        <span class="fig">Min-SNR-weighted loss, AdamW with an EMA of the weights, to epoch 100</span>
+      </div>
+    </div>
+
+    <!-- Beat 2: the decision that makes the rest of the project work. -->
+    <div id="s08-turn" class="wide clip" data-start="12.2" data-duration="16.95" data-track-index="3">
+      <div class="in">
+        <div class="body strike">it predicts where each point will be</div>
+        <div class="body"><span class="red">it predicts the correction to constant-velocity extrapolation</span></div>
+      </div>
+    </div>
+
+    <div id="s08-ax" class="clip" data-start="16.6" data-duration="12.55" data-track-index="4"></div>
+
+    <div class="s08-mk clip" id="s08-mk-st" style="left: 1421px; background: var(--dim)"
+         data-start="17.2" data-duration="11.95" data-track-index="5"></div>
+    <div class="s08-lb clip" id="s08-lb-st" style="left: 1398px; color: var(--dim)"
+         data-start="17.2" data-duration="11.95" data-track-index="6">
+      <div class="in">0.00940<br />assume no motion</div>
+    </div>
+
+    <div class="s08-mk clip" id="s08-mk-cv" style="left: 812px; background: var(--flesh)"
+         data-start="19.6" data-duration="9.55" data-track-index="7"></div>
+    <div class="s08-lb clip" id="s08-lb-cv" style="left: 789px; color: var(--flesh)"
+         data-start="19.6" data-duration="9.55" data-track-index="8">
+      <div class="in">0.00821<br />constant velocity</div>
+    </div>
+
+    <div class="s08-mk clip" id="s08-mk-ou" style="left: 427px; background: var(--blood); height: 48px; top: 749px"
+         data-start="24.4" data-duration="4.75" data-track-index="9"></div>
+    <div class="s08-lb clip" id="s08-lb-ou" style="left: 404px; color: var(--blood); font-weight: 600"
+         data-start="24.4" data-duration="4.75" data-track-index="10">
+      <div class="in">0.00746<br />having learned</div>
+    </div>
+
+    <!-- The whole argument of the scene: changing the target moved the
+         floor, so the learned part is gain rather than catching up. -->
+    <div id="s08-shift" class="clip" data-start="21.4" data-duration="7.75" data-track-index="11"></div>
+    <div id="s08-shift-lb" class="clip" data-start="22.0" data-duration="7.15" data-track-index="12">
+      <div class="in"><div class="body sm">A model that emits zero now scores <span class="tis">here</span>, not <span class="dimc">there</span>. The lazy solution is already a competent physics baseline, so everything learned on top of it is gain.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s08-num .in", 0.9, 0.6);
+    e("#s08-figs .fig:nth-child(1)", 4.0, 0.45);
+    e("#s08-figs .fig:nth-child(2)", 5.6, 0.45);
+    e("#s08-figs .fig:nth-child(3)", 8.4, 0.45);
+
+    // The wrong statement is shown, then struck through by the right one
+    // landing under it. Not two bullets: a correction.
+    tl.fromTo("#s08-turn .body:nth-child(1)", { opacity: 0 },
+      { opacity: 1, duration: 0.45, ease: "power1.out" }, 12.2);
+    tl.fromTo("#s08-turn .body:nth-child(2)", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 13.8);
+
+    tl.fromTo("#s08-ax", { scaleX: 0 },
+      { scaleX: 1, duration: 0.9, ease: "power2.inOut" }, 16.6);
+
+    const mark = (mk, lb, at) => {
+      tl.fromTo(mk, { scaleY: 0, opacity: 0 },
+        { scaleY: 1, opacity: 1, duration: 0.3, ease: "power3.out" }, at);
+      tl.fromTo(lb + " .in", { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }, at + 0.12);
+    };
+    mark("#s08-mk-st", "#s08-lb-st", 17.2);
+    mark("#s08-mk-cv", "#s08-lb-cv", 19.6);
+
+    // The floor moving is one gesture, right to left, because that is the
+    // direction the change of target moved it.
+    tl.fromTo("#s08-shift", { scaleX: 0 },
+      { scaleX: 1, duration: 0.9, ease: "power2.inOut" }, 21.4);
+    e("#s08-shift-lb .in", 22.0, 0.55);
+
+    mark("#s08-mk-ou", "#s08-lb-ou", 24.4);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s08"] = tl;
+  </script>
+</template>
