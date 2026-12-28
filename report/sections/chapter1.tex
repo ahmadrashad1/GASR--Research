@@ -1,6 +1,11 @@
 \chapter{Introduction}
 \label{sec:introduction}
 
+This chapter sets out why the project exists and what it was required to do. It
+gives the clinical and technical background, states the problem precisely,
+specifies the software's functional and non-functional requirements, and records
+how the work was divided among the team.
+
 \section{Background}
 \label{sec:background}
 
@@ -21,8 +26,9 @@ set of anisotropic Gaussian primitives, rasterised rather than ray-marched, trai
 in minutes rather than hours and renders in real time. Surgical adaptations followed
 rapidly --- EndoGaussian~\cite{liu2024endogaussian},
 Endo-4DGS~\cite{huang2024endo4dgs}, Deform3DGS~\cite{yang2024deform3dgs},
-and more recently feature-enriched~\cite{chen2025featureendogaussian} and
-depth-regularised~\cite{gao2025endordgs} variants.
+and more recently variants that add semantic segmentation by feature
+distillation~\cite{chen2025featureendogaussian} or target localised,
+instrument-induced deformation~\cite{gao2025endordgs}.
 
 Every one of these systems shares a property that is easy to overlook because it is
 universal: they are \emph{retrospective}. Each reconstructs deformation that has
@@ -284,6 +290,8 @@ and exported geometry. This let each member test their component against a stub 
 the others and work concurrently with minimal blocking.
 
 \begin{center}\small
+\captionof{table}{\textit{Work distribution: the subsystem each member owned.}}
+\label{tab:workdist}
 \begin{tabularx}{\textwidth}{@{}P{0.18\textwidth}X@{}}
 \toprule
 \textbf{Member} & \textbf{Contribution}\\

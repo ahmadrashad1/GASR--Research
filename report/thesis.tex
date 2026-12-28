@@ -24,7 +24,10 @@
 % it a harmless count register here lets the class load unmodified on either engine.
 \ifdefined\pdfcompresslevel\else\newcount\pdfcompresslevel\fi
 
-\documentclass{fast-nuces-bs}
+% openany: the class passes options through to book, whose default (openright)
+% starts every chapter on an odd page and leaves the page before it blank. The
+% report is read on screen and printed single-sided, so those pages carried nothing.
+\documentclass[openany]{fast-nuces-bs}
 
 % The template's own package list, in its order.
 \usepackage{mathptmx}% Times Roman font
@@ -44,7 +47,8 @@
 % Additions to the template's preamble. None changes a font or a colour.
 %
 % - multirow, tabularx, enumitem: tables with one column of running prose, and
-%   numbered requirement lists (FR1.1, ...).
+%   numbered requirement lists (FR1.1, ...). capt-of, for captions on tables kept
+%   in the text flow.
 % - Four TikZ libraries for the diagrams in Chapters 1 and 3. tikz-uml, which the
 %   template loads, already loads TikZ itself.
 % - Numeric citations. The class loads natbib as [sort, numbers, authoryear],
@@ -55,6 +59,9 @@
 \usepackage{multirow}
 \usepackage{tabularx}
 \usepackage{enumitem}
+% \captionof: captions tables that are set in the text flow rather than as floats,
+% so they are numbered and listed in the List of Tables like every other table.
+\usepackage{capt-of}
 \usetikzlibrary{arrows.meta, positioning, calc, decorations.pathreplacing}
 \setcitestyle{numbers,square}
 
@@ -79,6 +86,12 @@
 % every page a real number. A package redefines \listoftables at \begin{document},
 % so the wrapper is applied there; \AtBeginDocument runs before the class's
 % \AfterEndPreamble{\maketitle}.
+% The title page is full to the bottom margin, so the class's closing \null\vfill
+% spills onto a page of its own and leaves page 2 blank. Dropping the \null lets
+% the glue vanish at the page break instead. If the patch ever fails to apply,
+% the class's own definition is kept unchanged.
+\patchcmd{\maketitle}{\null\vfill}{\vfill}{}{}
+
 \AtBeginDocument{%
   \let\fastListOfTables\listoftables
   \renewcommand{\listoftables}{\fastListOfTables\clearpage}}
@@ -144,8 +157,12 @@ hand and none can disagree with the measurement behind it. Where a result is wea
 than a reader might expect, or weaker than a competing method, it is reported in the
 same place and the same terms as the results that favour us.
 
-Work by others is cited. The reconstruction stage builds on the published
-EndoGaussian method; our contribution begins where that stage ends.
+Work by others is cited, and Section~\ref{sec:disclosure} lists every external
+tool, library, model and dataset the project used, together with how a generative
+AI assistant was used in producing the code and this report. The reconstruction
+stage is our own implementation of the formulation introduced by
+EndoGaussian~\cite{liu2024endogaussian}; our contribution begins where that stage
+ends.
 
 \vspace{0.8in}
 
@@ -203,14 +220,33 @@ the predicted geometry back to image space over \imRenders{} renders recovers
 a median gain of \imTissueMedian{}\,dB on \imTissueWins{} of \imTissueTotal{}
 recordings ($p=\imTissueP{}$) --- a gain the supervision target cannot explain.
 
+\ifhavelovo
+On recordings withheld entirely from training and from model selection
+(leave-one-recording-out, \lovoFolds{} folds), the model scores \lovoUnseenMPE{}
+against \lovoCVMPE{} for constant velocity and \lovoZeroMPE{} for zero motion,
+winning on \lovoWinsCV{} and \lovoWinsZero{} of \lovoFolds{} recordings
+respectively. This is the primary result. Moving from seen to unseen recordings
+changes the same models' error by \lovoOptimism\,\%, which measures the optimism of
+the shared-window comparison above.
+\fi
+
 We report the limits in the same detail. Constant velocity remains better at a
 one-frame horizon (\cvOneMPE{} against our \oursOneMPE{}); the advantage of a
 learned prior is a property of the horizon, and the useful range here is one to
 three frames. Reconstruction runs at \reconPSNR{}\,dB and \reconMinutes{} minutes
-per scene, which is neither state of the art nor real time, and is the single
-largest obstacle between this system and live use. Model selection and reporting
-share the same held-out windows, so the headline figures are mildly optimistic,
-and our model was trained for longer than the learned baselines it is compared with.
+per scene on our own recordings, a figure that cannot be compared with published
+benchmark results and is neither state of the art nor real time.
+\ifhavelovo\else
+The leave-one-recording-out evaluation that removes the overlap between model
+selection and reporting is implemented but has not yet been run, so the shared-window
+figures above are optimistic by an amount not yet measured.
+\fi
+\ifequalbudget\else
+Our model was trained for \ckptEpoch{} epochs and the learned baselines for
+\baselineEpochs{}; every baseline had reached its best validation error by epoch
+\bestEpochMax{}, but the budgets are not equal.
+\fi Frame spacing is verified uniform on
+\timingUniform{} of \numVideos{} recordings, and the ranking holds on those alone.
 The corpus is \numVideos{} recordings of one procedure type at one institution.
 This is a feasibility study on recorded video and supports no decision about a
 patient.

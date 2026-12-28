@@ -151,7 +151,10 @@ def tex_name(name):
                 .replace('—', '---')
                 .replace('Kalman filter (CV model)', 'Kalman filter (CV)')
                 .replace('Linear fit over window', 'Linear fit (window)')
-                .replace('PointLSTM [base paper]', 'PointLSTM [base]')
+                # The pipeline tags the closest published method "[base paper]".
+                # Printed as-is it reads as an unresolved citation, so it is
+                # replaced by the citation it stands for.
+                .replace('PointLSTM [base paper]', r'PointLSTM~\cite{fan2019pointrnn}')
                 .replace('Transformer (determ.)', 'Transformer (det.)'))
 
 
@@ -275,6 +278,36 @@ if M7:
     macro('valWindowsSeven', group(proto.get('val_windows', 0)))
     macro('baselineEpochs', proto.get('epochs', PENDING))
 
+    # The epoch at which every learned method peaked. Module 7 validates each
+    # baseline every few epochs and keeps the history, so this is read from the run
+    # rather than asserted. Our model's is the epoch of the checkpoint Module 6
+    # evaluated: Module 5 keeps the best-validation weights.
+    best_ep = {}
+    for m, r in res.items():
+        h = r.get('history')
+        if h:
+            b = min(h, key=lambda e: e['val_mpe'])
+            best_ep[m] = {'best': b['epoch'], 'last': h[-1]['epoch'],
+                          'last_over_best': 100.0 * (h[-1]['val_mpe'] / b['val_mpe'] - 1)}
+    ours_ep = M6['checkpoint_epoch'] if M6 else None
+    if best_ep:
+        macro('nLearnedBaselines', len(best_ep))
+        macro('bestEpochMin', min(v['best'] for v in best_ep.values()))
+        macro('bestEpochMax', max(v['best'] for v in best_ep.values()))
+        macro('baselinesPeakedEarly',
+              sum(1 for v in best_ep.values() if v['best'] < v['last']))
+        macro('lastOverBestMin', f"{min(v['last_over_best'] for v in best_ep.values()):.1f}")
+        macro('lastOverBestMax', f"{max(v['last_over_best'] for v in best_ep.values()):.1f}")
+        macro('equalBudget', 'yes' if proto.get('epochs') == ours_ep else 'no')
+        if isinstance(proto.get('epochs'), int):
+            macro('bestEpochMargin', proto['epochs'] - max(v['best'] for v in best_ep.values()))
+        # A conditional as well as a word, so prose about the budget can follow the
+        # result file. flag() is defined further down, so the two lines are written
+        # out here.
+        macros.append(r'\newif\ifequalbudget')
+        macros.append(r'\equalbudgettrue' if proto.get('epochs') == ours_ep
+                      else r'\equalbudgetfalse')
+
     # the horizon at which constant velocity stops being the best classical estimator
     k_cv_wins = [k for k in ('1', '2', '3')
                  if res[cv]['per_horizon'][k]['mpe'] < res[naive]['per_horizon'][k]['mpe']]
@@ -316,29 +349,50 @@ if M7:
     horizons = sorted(res[ours]['per_horizon'], key=int)
     start('comparison')
     W(r'\begin{table}[t]')
+    # The caption states the training budgets as they were, read from the result
+    # files. An earlier version said every learned method shared one epoch budget,
+    # which was true of the baselines and not of our model.
+    base_ep = proto.get('epochs', PENDING)
+    if proto.get('epochs') == ours_ep:
+        budget = (rf'a budget of {base_ep} epochs, the same number of epochs our model '
+                  r'was trained for in Module~5 under its own learning rate and weight '
+                  r'decay. ')
+    else:
+        budget = (rf'a budget of {base_ep} epochs. Our model was trained separately in '
+                  rf'Module~5 for {ours_ep if ours_ep is not None else PENDING} epochs '
+                  r'with its own learning rate and weight decay, so the budgets are not '
+                  r'equal. ')
     W(rf'\caption{{Prediction accuracy over {group(proto.get("val_windows", 0))} held-out '
       r'windows from ' + str(M4['n_videos'] if M4 else 10) + r' recordings, ranked by Mean '
-      r'Point Error. Every learned method sees identical inputs, target, optimiser, batch '
-      r'size and epoch budget, and each is reported at its best-validation checkpoint. '
-      r'CD is Chamfer Distance; MPE is the mean distance between each point and its own '
+      rf'Point Error. The {len(best_ep)} learned baselines share one protocol: identical '
+      r'inputs, target, optimiser, cosine schedule, batch size and ' + budget
+      + r'Held-out windows and metric code are identical for every method, and each '
+      r'learned method is reported at its best-validation checkpoint, whose epoch is '
+      r'given in the Best~ep.\ column. Paired gain is the median per-recording improvement '
+      r'of our model over the method and $p$ the exact two-sided Wilcoxon signed-rank '
+      r'test across recordings. MPE is the mean distance between each point and its own '
       r'future position, which only our identity-preserving representation makes '
       r'computable. Lower is better throughout; units are normalised scene units.}')
     W(r'\label{tab:comparison}')
     W(r'\centering\scriptsize')
-    W(r'\setlength{\tabcolsep}{3.5pt}')
-    W(r'\begin{tabular}{@{}lrrrrrrr@{}}')
+    W(r'\setlength{\tabcolsep}{3.2pt}')
+    W(r'\begin{tabular}{@{}lrrrrrrrr@{}}')
     W(r'\hline\noalign{\smallskip}')
-    W(r'& & & \multicolumn{3}{c}{MPE by horizon $k$}'
+    W(r'& & Best & & \multicolumn{3}{c}{MPE by horizon $k$}'
       r' & \multicolumn{2}{c}{Paired} \\')
-    W(r'\cline{4-6}\cline{7-8}\noalign{\smallskip}')
-    W(r'Method & Params & MPE & $k{=}1$ & $k{=}2$ & $k{=}3$ & gain & $p$ \\')
+    W(r'\cline{5-7}\cline{8-9}\noalign{\smallskip}')
+    W(r'Method & Params & ep. & MPE & $k{=}1$ & $k{=}2$ & $k{=}3$ & gain & $p$ \\')
     W(r'\noalign{\smallskip}\hline\noalign{\smallskip}')
     for m in order:
         r = res[m]
         bold = r.get('family') == 'ours'
         b = (lambda s: rf'\textbf{{{s}}}') if bold else (lambda s: s)
         p = group(r['parameters']) if r.get('parameters') else '--'
-        cells = [b(tex_name(m)), b(p), b(f"{r['overall']['mpe']:.5f}")]
+        if bold:
+            ep = str(ours_ep) if ours_ep is not None else '--'
+        else:
+            ep = str(best_ep[m]['best']) if m in best_ep else '--'
+        cells = [b(tex_name(m)), b(p), b(ep), b(f"{r['overall']['mpe']:.5f}")]
         cells += [b(f"{r['per_horizon'][k]['mpe']:.5f}") for k in horizons]
         if bold:
             cells += ['--', '--']
@@ -350,6 +404,114 @@ if M7:
     W(r'\end{tabular}')
     W(r'\end{table}')
     W()
+
+# ───────────────────────────────────────────────────────────────────────────
+# Frame timing. Module 1 keeps every second raw frame and then drops any frame
+# blurrier than its threshold, so a recording's time step is uniform exactly when
+# blur rejection dropped nothing. Module 6 replays Module 1's selection against the
+# source video and verifies it pixel for pixel; where that replay succeeds the raw
+# frame count is known and uniformity is arithmetic. Every method is then re-scored
+# on the uniformly timed recordings alone, so the comparison can be read without
+# the recordings whose timing could not be checked.
+# ───────────────────────────────────────────────────────────────────────────
+M1_FRAME_STRIDE = 2      # Module 1's stride; module6_prediction.py mirrors it
+FT = ((M6 or {}).get('timeline') or {}).get('frame_timing') or {}
+
+
+def ceil_div(a, b):
+    return -(-a // b)
+
+
+def vid_label(ws):
+    """workspace_v2 -> Video01, workspace_video7 -> Video07."""
+    if ws == 'workspace_v2':
+        return 'Video01'
+    return 'Video' + ws.replace('workspace_video', '').zfill(2)
+
+
+def ordinal(n):
+    return {1: 'first', 2: 'second', 3: 'third'}.get(n, f'{n}th')
+
+
+if M7 and FT:
+    res = M7['results']
+    ours = next(m for m in res if res[m].get('family') == 'ours')
+    verified = sorted(w for w, v in FT.items() if v.get('ok'))
+    uniform = [w for w in verified
+               if FT[w]['n_frames'] == ceil_div(FT[w]['n_raw_frames'], M1_FRAME_STRIDE)]
+    macro('timingUniform', len(uniform))
+    macro('blurDroppedVerified',
+          sum(ceil_div(FT[w]['n_raw_frames'], M1_FRAME_STRIDE) - FT[w]['n_frames']
+              for w in verified))
+    macro('timingUnverifiedList',
+          ', '.join(vid_label(w) for w in sorted(FT, key=lambda w: vid_label(w))
+                    if not FT[w].get('ok')))
+    fps = {FT[w]['fps'] for w in verified}
+    if len(fps) == 1:
+        f0 = fps.pop()
+        macro('sourceFps', f'{f0:.0f}')
+        macro('frameIntervalMs', f'{1000.0 * M1_FRAME_STRIDE / f0:.1f}')
+
+    sub = [w for w in uniform if w in res[ours]['per_video']]
+    if len(sub) >= 2:
+        def pooled_sub(m):
+            pv = res[m]['per_video']
+            n = sum(pv[v]['n'] for v in sub)
+            return sum(pv[v]['mpe'] * pv[v]['n'] for v in sub) / n
+
+        sub_mpe = {m: pooled_sub(m) for m in res}
+        sub_order = sorted(res, key=sub_mpe.get)
+        sub_pair = {}
+        for m in res:
+            if m == ours:
+                continue
+            diffs = [res[m]['per_video'][v]['mpe'] - res[ours]['per_video'][v]['mpe']
+                     for v in sub]
+            sub_pair[m] = {'wins': sum(1 for d in diffs if d > 0),
+                           'p': wilcoxon_exact(diffs)}
+        sub_holm = holm([(v['p'], m) for m, v in sub_pair.items()])
+        sub_next = next(m for m in sub_order if m != ours)
+        macro('timingSubsetN', len(sub))
+        macro('timingSubsetRank', ordinal(sub_order.index(ours) + 1))
+        macro('timingSubsetMPE', f'{sub_mpe[ours]:.5f}')
+        macro('timingSubsetWindows',
+              group(sum(res[ours]['per_video'][v]['n'] for v in sub)))
+        macro('timingSubsetNext', tex_name(sub_next))
+        macro('timingSubsetGainNext', f'{pct(sub_mpe[ours], sub_mpe[sub_next]):.1f}')
+        macro('timingSubsetMinWins', min(v['wins'] for v in sub_pair.values()))
+        macro('timingSubsetUncorrected', sum(1 for v in sub_pair.values() if v['p'] < 0.05))
+        macro('timingSubsetHolm', sum(1 for v in sub_holm.values() if v[2]))
+        macro('timingSubsetMinP', f'{2.0 / 2 ** len(sub):.4f}')
+        macro('timingSubsetHolmBound', f'{len(sub_pair) * 2.0 / 2 ** len(sub):.3f}')
+
+        start('timing')
+        W(r'\begin{table}[htbp]')
+        W(r'\centering')
+        W(rf'\caption{{Every method of Table~\ref{{tab:comparison}} re-scored on the '
+          rf'{len(sub)} recordings whose frame timing is verified uniform. '
+          r"``Wins'' counts the recordings on which our model has the lower Mean Point "
+          rf'Error; $p$ is the exact two-sided Wilcoxon signed-rank test over the {len(sub)} '
+          r'recordings, uncorrected. With this few recordings the smallest attainable '
+          rf'$p$ is {2.0 / 2 ** len(sub):.4f}.}}')
+        W(r'\label{tab:timing}')
+        W(r'\scriptsize')
+        W(r'\begin{tabular}{@{}lrrrr@{}}')
+        W(r'\hline\noalign{\smallskip}')
+        W(rf'Method & MPE, all {len(res[ours]["per_video"])} & MPE, uniform {len(sub)} '
+          r'& Wins & $p$ \\')
+        W(r'\noalign{\smallskip}\hline\noalign{\smallskip}')
+        for m in sub_order:
+            bold = m == ours
+            b = (lambda s: rf'\textbf{{{s}}}') if bold else (lambda s: s)
+            cells = [b(tex_name(m)), b(f"{res[m]['overall']['mpe']:.5f}"),
+                     b(f'{sub_mpe[m]:.5f}')]
+            cells += (['--', '--'] if bold else
+                      [f"{sub_pair[m]['wins']}/{len(sub)}", f"{sub_pair[m]['p']:.3f}"])
+            W(' & '.join(cells) + r' \\')
+        W(r'\noalign{\smallskip}\hline')
+        W(r'\end{tabular}')
+        W(r'\end{table}')
+        W()
 
 # ───────────────────────────────────────────────────────────────────────────
 # Errors in pixels. "0.0075 normalised scene units" is not a quantity a reader can
@@ -456,14 +618,72 @@ if IMG:
         _, _, _, plast = im_paired(field, int(ks[-1]))
         macro(f'im{tag}LastP', ptex(plast))
 
+# Leave-one-recording-out (Module 10, study B). Keys follow what study B writes:
+# pooled.{seen_mpe, unseen_mpe, unseen_mpe_cv, unseen_mpe_zero, gap_frac,
+# wins_vs_cv, wins_vs_zero, n_folds} and one fold per recording with 'seen' and
+# 'unseen' scores. The closed-form baselines need no training, so on the unseen
+# recording they are compared with the fold model on exactly equal terms; that is
+# the comparison reported as primary.
 flag('havelovo', bool(LOVO))
 if LOVO:
     pl = LOVO['pooled']
-    macro('lovoMPE', f"{pl['ours']:.5f}")
-    macro('lovoNaive', f"{pl['zero']:.5f}")
-    macro('lovoGain', f"{pct(pl['ours'], pl['zero']):.1f}")
-    macro('lovoFolds', len(LOVO['folds']))
+    folds = LOVO['folds']
+    macro('lovoFolds', len(folds))
     macro('lovoEpochs', LOVO['fold_epochs'])
+    macro('lovoUnseenMPE', f"{pl['unseen_mpe']:.5f}")
+    macro('lovoSeenMPE', f"{pl['seen_mpe']:.5f}")
+    macro('lovoCVMPE', f"{pl['unseen_mpe_cv']:.5f}")
+    macro('lovoZeroMPE', f"{pl['unseen_mpe_zero']:.5f}")
+    macro('lovoOptimism', f"{100 * pl['gap_frac']:+.1f}")
+    macro('lovoGainCV', f"{pct(pl['unseen_mpe'], pl['unseen_mpe_cv']):.1f}")
+    macro('lovoGainZero', f"{pct(pl['unseen_mpe'], pl['unseen_mpe_zero']):.1f}")
+    macro('lovoWinsCV', pl['wins_vs_cv'])
+    macro('lovoWinsZero', pl['wins_vs_zero'])
+    macro('lovoPCV', ptex(wilcoxon_exact(
+        [f['unseen']['mpe_cv'] - f['unseen']['mpe'] for f in folds])))
+    macro('lovoPZero', ptex(wilcoxon_exact(
+        [f['unseen']['mpe_zero'] - f['unseen']['mpe'] for f in folds])))
+    for k, w in (('1', 'One'), ('2', 'Two'), ('3', 'Three')):
+        rows = [f['unseen']['per_horizon'][k] for f in folds
+                if k in f['unseen'].get('per_horizon', {})]
+        n = sum(r['n'] for r in rows)
+        if n:
+            macro(f'lovoOurs{w}', f"{sum(r['mpe'] * r['n'] for r in rows) / n:.5f}")
+            macro(f'lovoCV{w}', f"{sum(r['mpe_cv'] * r['n'] for r in rows) / n:.5f}")
+            macro(f'lovoZero{w}', f"{sum(r['mpe_zero'] * r['n'] for r in rows) / n:.5f}")
+
+    start('lovo')
+    W(r'\begin{table}[htbp]')
+    W(r'\centering')
+    W(rf'\caption{{Leave-one-recording-out evaluation. Each row is one fold: the named '
+      r'recording was withheld from training and from checkpoint selection, and is '
+      r'scored once at the end. The closed-form baselines need no training and are '
+      r"scored on the same unseen windows. ``Seen'' is the same fold model on the "
+      r'held-out windows of the recordings it was trained on; the gap between the two '
+      rf'is the optimism of within-recording evaluation. Fold models are trained for '
+      rf'{LOVO["fold_epochs"]} epochs, so their absolute error is not comparable with '
+      r'Table~\ref{tab:comparison}.}')
+    W(r'\label{tab:lovo}')
+    W(r'\scriptsize')
+    W(r'\begin{tabular}{@{}lrrrrrr@{}}')
+    W(r'\hline\noalign{\smallskip}')
+    W(r'& & \multicolumn{3}{c}{Unseen recording, MPE} & Seen & \\')
+    W(r'\cline{3-5}\noalign{\smallskip}')
+    W(r'Held out & Windows & Ours & Const.\ vel. & Zero & Ours & Gap \\')
+    W(r'\noalign{\smallskip}\hline\noalign{\smallskip}')
+    for f in folds:
+        u, s = f['unseen'], f['seen']
+        W(f"{vid_label(f['held_out'])} & {u['n']} & {u['mpe']:.5f} & {u['mpe_cv']:.5f} & "
+          f"{u['mpe_zero']:.5f} & {s['mpe']:.5f} & {100 * f['gap_frac']:+.0f}\\,\\% \\\\")
+    W(r'\noalign{\smallskip}\hline\noalign{\smallskip}')
+    W(rf"\textbf{{Pooled}} & {group(sum(f['unseen']['n'] for f in folds))} & "
+      rf"\textbf{{{pl['unseen_mpe']:.5f}}} & {pl['unseen_mpe_cv']:.5f} & "
+      rf"{pl['unseen_mpe_zero']:.5f} & {pl['seen_mpe']:.5f} & "
+      rf"{100 * pl['gap_frac']:+.0f}\,\% \\")
+    W(r'\noalign{\smallskip}\hline')
+    W(r'\end{tabular}')
+    W(r'\end{table}')
+    W()
 
 flag('havebenchmark', bool(BENCH))
 if BENCH:

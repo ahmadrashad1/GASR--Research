@@ -192,11 +192,10 @@ depth-guided initialisation, and its successor~\cite{liu2025foundation} distils
 several vision foundation models, including the monocular depth
 estimator~\cite{yang2024depthanythingv2} we also use;
 Deform3DGS~\cite{yang2024deform3dgs} added per-Gaussian flexible deformation
-modelling. Two 2025 works address the artefacts that dominate endoscopic
-video specifically --- semantic feature
-distillation~\cite{chen2025featureendogaussian} and specular-highlight suppression
-with spatially adaptive deformation~\cite{gao2025endordgs}; we address the instrument
-problem from the loss side instead, by masking. Our reconstruction stage is a faithful
+modelling. Later work extends the family to joint semantic segmentation by
+feature distillation~\cite{chen2025featureendogaussian} and to localised,
+instrument-induced deformation and rapid viewpoint change~\cite{gao2025endordgs};
+we address the instrument problem from the loss side instead, by masking. Our reconstruction stage is a faithful
 member of this family rather than a contribution over it, and
 Section~\ref{sec:recon} positions our monocular results against the published ones.
 \emph{Every method in this paragraph stops at the last observed frame.}
@@ -371,7 +370,7 @@ sharpness; with no stereo pair or depth sensor available, geometry is initialise
 monocular depth priors~\cite{yang2024depthanythingv2}, and instruments are segmented by
 an HSV detector and excluded from the photometric and depth objectives, since
 instrument pixels are not tissue. Learned instrument
-segmentation~\cite{kwon2021instrument} would be stronger, and is the obvious upgrade;
+segmentation~\cite{gonzalez2020isinet} would be stronger, and is the obvious upgrade;
 the colour detector was retained because it needs no training data and the mask is
 used only to withhold gradient, never to make a clinical statement. The scene is then represented by anisotropic 3D
 Gaussians~\cite{kerbl2023gaussian} with degree-3 spherical-harmonic appearance, and a
@@ -510,8 +509,13 @@ two-state constant-velocity Kalman filter~\cite{kalman1960filter}.
 LSTM~\cite{hochreiter1997lstm}, a deterministic
 transformer~\cite{vaswani2017attention} matched in depth and width to our temporal
 encoder, and PointRNN/PointLSTM~\cite{fan2019pointrnn}. Every learned method
-receives identical inputs, target, optimiser, schedule, batch size and epoch budget
-(\baselineEpochs{} epochs) and is reported at its best-validation checkpoint. The
+receives identical inputs and target and is reported at its best-validation
+checkpoint, whose epoch Table~\ref{tab:comparison} gives. The baselines share one
+optimiser, schedule, batch size and budget of \baselineEpochs{} epochs;
+\ifequalbudget our model was trained for the same number of epochs with its own
+learning rate and weight decay.\else our model was trained separately for
+\ckptEpoch{} epochs with its own learning rate and weight decay, and every baseline
+had reached its best validation error by epoch \bestEpochMax{}.\fi The
 deterministic transformer is the ablation of principal interest: it differs from our
 model only in lacking the generative formulation.
 

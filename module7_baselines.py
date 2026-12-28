@@ -76,10 +76,13 @@ CKPT_LATEST  = f'{MODULE5_DIR}/diffusion_ckpt.pth'
 os.makedirs(MODULE7_DIR, exist_ok=True)
 
 # ── Training protocol, applied identically to every learned baseline ──
-BASELINE_EPOCHS = 60     # these are 0.1-2M parameter models on 5,910 windows; they
-                          # converge well inside this. The diffusion model needed
-                          # hundreds of epochs, which is itself a reportable difference
-                          # in training cost
+BASELINE_EPOCHS = 100    # the same budget as the diffusion model (Module 5's
+                          # TOTAL_EPOCHS). The run in the FYP-2 report used 60, and its
+                          # history shows every baseline at its best validation error
+                          # by epoch 50 and worse by epoch 60; the examiners asked for an
+                          # equal budget all the same, and this is it. The report's
+                          # caption switches to "equal budget" on its own when the
+                          # result file says 100.
 BASELINE_LR     = 1e-3
 BASELINE_WD     = 1e-2
 BASELINE_BATCH  = 32     # windows per step (each carries N_ANCHOR point sequences)
@@ -438,7 +441,7 @@ def train_baseline(build):
     opt = torch.optim.AdamW(model.parameters(), lr=BASELINE_LR, weight_decay=BASELINE_WD)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, BASELINE_EPOCHS, eta_min=1e-6)
     rng = np.random.default_rng(SEED)
-    best_mpe, best_state, history = float('inf'), None, []
+    best_mpe, best_state, best_epoch, history = float('inf'), None, None, []
     t0 = time.time()
 
     for epoch in range(BASELINE_EPOCHS):
@@ -460,12 +463,14 @@ def train_baseline(build):
             history.append({'epoch': epoch + 1, 'val_mpe': m})
             if m < best_mpe:                     # best-validation selection, applied to
                 best_mpe = m                     # every method so none is reported at a
-                best_state = copy.deepcopy(model.state_dict())   # disadvantage
+                best_epoch = epoch + 1           # disadvantage
+                best_state = copy.deepcopy(model.state_dict())
     if best_state is not None:
         model.load_state_dict(best_state)
     model.eval()
     return model, {'parameters': n_par, 'train_seconds': time.time() - t0,
-                   'best_val_mpe': best_mpe, 'history': history}
+                   'best_val_mpe': best_mpe, 'best_epoch': best_epoch,
+                   'epochs': BASELINE_EPOCHS, 'history': history}
 
 
 @torch.no_grad()

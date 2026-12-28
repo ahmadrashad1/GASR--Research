@@ -454,11 +454,16 @@ report = {'_README': ('EndoNeRF evaluation, left view only so the monocular '
                       'with published figures on the same scenes; the prediction '
                       'numbers are measured under the Module 7 protocol against the '
                       'same baselines as the in-house table.'),
-          'published_reference': {'Deform3DGS': 30.48, 'EndoGaussian': 30.25,
-                                  'LerPlane': 29.46,
-                                  '_note': 'PSNR as reported by those papers; '
-                                           'stereo-supervised, and quoted here for '
-                                           'context, not as a controlled comparison'},
+          # Checked 2026-12-28 against Deform3DGS (MICCAI 2024) Table 1, which scores
+          # all four methods on the EndoNeRF data under one protocol. An earlier
+          # version of this file quoted 30.48/30.25/29.46 dB: those are the same
+          # table's StereoMIS row, the wrong dataset for this study.
+          'published_reference': {'Deform3DGS': 37.90, 'EndoGaussian': 37.66,
+                                  'LerPlane': 36.56, 'EndoNeRF': 35.55,
+                                  '_note': 'PSNR on the EndoNeRF data from '
+                                           'Deform3DGS Table 1; stereo-supervised, '
+                                           'and quoted for context, not as a '
+                                           'controlled comparison'},
           'scenes': {}}
 
 for scene in SCENES:

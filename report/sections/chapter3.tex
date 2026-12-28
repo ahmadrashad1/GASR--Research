@@ -1,15 +1,25 @@
 \chapter{Proposed Approach}
 \label{ch:approach}
 
+This chapter describes the system that was built. It begins with the architecture
+as a whole, then takes each module in pipeline order, states the prediction model
+formally and as pseudocode, documents the representation defect that the first
+trained model exposed and how it was repaired, and ends with how the work is made
+reproducible and which external tools and components it depends on.
+
 \section{System Architecture}
 \label{sec:architecture}
 
-The system is nine modules. The first four turn a recording into supervised training
-data without using a label; the fifth and sixth learn and query the deformation
-model; the last three evaluate it, make it visible, and test the claims the earlier
-stages support.
+The system is nine modules, with a tenth that holds the evaluations added after
+review (Table~\ref{tab:modules}). The first four turn a recording into supervised
+training data without using a label; the fifth and sixth learn and query the
+deformation model; the last three evaluate it, make it visible, and test the claims
+the earlier stages support.
 
 \begin{center}\small
+\captionof{table}{\textit{The nine modules of the pipeline, what each does and what
+it hands on.}}
+\label{tab:modules}
 \begin{tabularx}{\textwidth}{@{}P{0.055\textwidth}P{0.215\textwidth}XP{0.17\textwidth}@{}}
 \toprule
 & \textbf{Module} & \textbf{What it does} & \textbf{Output}\\
@@ -38,10 +48,13 @@ M9 & Demonstrator export & Self-contained clinical viewer, local inference serve
 \end{tabularx}
 \end{center}
 
-\noindent A tenth module holds the three evaluations added in response to reviewer
+\noindent The tenth module holds the three evaluations added in response to reviewer
 and panel pressure: image-space validation, leave-one-recording-out, and a public
-benchmark. The first has been run and is reported in Section~\ref{sec:imagespace};
-the other two are specified and are discussed in Section~\ref{sec:limits}.
+benchmark. The first has been run and is reported in Section~\ref{sec:imagespace}.
+The second is implemented and is reported in Section~\ref{sec:lovo}
+\ifhavelovo as the primary result\else, which states that it has not yet been run\fi.
+The third is specified but not yet wired to the pipeline; Section~\ref{sec:benchmark}
+states what it requires.
 
 Figure~\ref{fig:pipeline} draws the same modules as a data flow: what each one hands
 to the next, where the labels for training come from, and where the measured results
@@ -61,31 +74,47 @@ leave the pipeline.
 \section{Module 1 --- Video preprocessing}
 \label{sec:m1}
 
-Each recording is decoded to frames at native rate. Three operations follow.
-\emph{Blur rejection} discards frames whose variance of Laplacian falls below a
-threshold, since motion-blurred frames corrupt both reconstruction and the
+Each recording is decoded and every second frame is kept, which halves a
+\sourceFps{}\,frame-per-second source to one frame every \frameIntervalMs{}\,ms.
+Three operations follow. \emph{Blur rejection} discards frames whose variance of
+Laplacian falls below a threshold, since motion-blurred frames corrupt both reconstruction and the
 trajectory extracted from it. \emph{Tool masking} segments surgical instruments so
 that reconstruction is not asked to explain a rigid steel object as deforming
 tissue. \emph{Monocular depth} from Depth Anything
 V2~\cite{yang2024depthanythingv2} supplies the geometric prior that a single camera
 cannot provide.
 
-\begin{honest}{Blur rejection introduces a known correctness defect.}
-Discarding frames makes the surviving frames unevenly spaced in real time, yet every
-module downstream treats consecutive trajectory entries as a uniform time step. Our
-own attempt to recover true timing succeeded on \timingVerified{} of
-\timingTotal{} recordings. The defect is recorded here, in
-Section~\ref{sec:limits}, and in the code at the point where it matters.
+\begin{honest}{Blur rejection could make frames unevenly spaced, so we measured whether it did.}
+Every module downstream treats consecutive trajectory entries as one uniform time
+step. A discarded frame would break that assumption silently, leaving a gap of two
+steps where the model sees one. We therefore recovered the true source index of
+every kept frame by replaying Module~1's selection rule against the source video and
+requiring each replayed frame to match the saved image. The replay succeeded on
+\timingUniform{} of \numVideos{} recordings, and on all \timingUniform{} blur
+rejection had discarded \blurDroppedVerified{} frames: their time step is exactly
+uniform, and no training or evaluation window drawn from them spans a gap. On the
+other three (\timingUnverifiedList{}) the saved frames do not align with the source
+files we hold, so their spacing is unverified rather than known to be uneven.
+Section~\ref{sec:timing} re-scores every method on the \timingUniform{} verified
+recordings alone. The model itself still receives no time value, so a recording
+with real gaps would need the true time delta as an input; that change is required
+before any new data is added (Section~\ref{sec:future}).
 \end{honest}
 
 \section{Module 2 --- Dynamic 4D Gaussian reconstruction}
 \label{sec:m2}
 
-Reconstruction uses EndoGaussian~\cite{liu2024endogaussian}: a static set of 3D
-Gaussians carrying position, covariance, opacity and colour, paired with a
-deformation network that maps a Gaussian's canonical position and a time value to a
-positional offset. Training is photometric against the masked frames with the depth
-prior as regularisation, over 20{,}000 iterations.
+Reconstruction follows the formulation of EndoGaussian~\cite{liu2024endogaussian}
+--- a canonical set of 3D Gaussians plus a learned deformation of each --- but it is
+our own implementation, not that paper's code. Each Gaussian carries a position,
+scale, rotation, opacity and a degree-3 spherical-harmonic colour. Where
+EndoGaussian encodes space and time in a factorised voxel grid with a lightweight
+decoder, ours is a four-layer MLP that reads sinusoidal encodings of a Gaussian's
+canonical position and of time, together with a learned per-frame latent code, and
+outputs offsets to its position, scale and rotation. Rendering uses the open-source
+\texttt{gsplat} rasteriser~\cite{ye2025gsplat}. Training is photometric against the
+tool-masked frames with the depth prior as regularisation, over 20{,}000
+iterations.
 
 The stage's purpose in this project is narrower than it looks. We do not need a
 publishable reconstruction; we need geometry stable enough that a point tracked
@@ -145,6 +174,12 @@ Section~\ref{sec:mathmodel} defines.
 
 \section{Module 5 --- Conditional diffusion model}
 \label{sec:m5}
+
+Module~5 is the learned stage of the pipeline and the subject of the project's main
+contribution. This section describes it in four parts: what the model is asked to
+produce, the network that produces it, the generative formulation it is trained
+under, and how a forward pass runs. Section~\ref{sec:mathmodel} then states the same
+model formally.
 
 \subsection{What the model is asked to produce}
 
@@ -240,7 +275,10 @@ PointLSTM~\cite{fan2019pointrnn}, a deterministic transformer, and our model).
 The five learned baselines share one training protocol: the same inputs (context
 relative to the last observed frame, plus the horizon), the same displacement
 target, AdamW on a cosine schedule, a shared hidden width of 256 for the MLP and
-recurrent baselines, batch size 32 and a budget of \baselineEpochs{} epochs. Our model is \emph{not} retrained under that protocol: it is loaded from
+recurrent baselines, batch size 32 and a budget of \baselineEpochs{} epochs. Each
+baseline is validated every five epochs and scored at the epoch where its validation
+error was lowest, and that epoch is recorded in the result file and printed in
+Table~\ref{tab:comparison}. Our model is \emph{not} retrained under that protocol: it is loaded from
 its own Module~5 training to epoch \ckptEpoch{} and evaluated on the same windows
 through the same metric code. Section~\ref{sec:accuracy} states what that
 asymmetry means for the comparison.
@@ -280,6 +318,12 @@ running the page falls back to the exported data and keeps working.
 
 \section{Mathematical model}
 \label{sec:mathmodel}
+
+This section states the prediction problem formally. It defines the target the
+model learns, the conditioning it receives, the diffusion process and training
+objective, the metrics, and the uncertainty estimate. The notation is used again in
+the algorithms of Section~\ref{sec:algo} and the results of
+Chapter~\ref{ch:results}.
 
 \subsection{Notation and the prediction target}
 
@@ -386,6 +430,17 @@ and nothing to take a spread over.
 
 \section{Algorithms}
 \label{sec:algo}
+
+The model of Section~\ref{sec:mathmodel} is used in two procedures, given here as
+pseudocode. Algorithm~\ref{alg:train} is training: it builds windows from each
+recording, holds out the last \valFrac\,\% of each recording by time, equalises
+displacement scale across recordings, and fits the denoiser to the
+constant-velocity residual. Algorithm~\ref{alg:infer} is prediction: from one context
+window it averages $S$ DDIM samples of the residual and adds the mean to the
+constant-velocity reference, then draws $H$ further stochastic hypotheses whose
+spread is returned as the uncertainty. Both
+are what the pipeline runs; the evaluation in Chapter~\ref{ch:results} calls
+Algorithm~\ref{alg:infer} unchanged.
 
 \begin{algorithm}[htbp]
 \caption{\textit{Training the conditional deformation denoiser (Module~5)}}
@@ -518,3 +573,83 @@ against a changed dataset. Results are written as JSON by the pipeline itself, a
 the manuscript, this report and the presentation decks all read their numbers from
 those files through one generator. No measured figure is typed into any document by
 hand: if it is not in a result file, it does not appear.
+
+\section{Tools, External Components and Use of Generative AI}
+\label{sec:disclosure}
+
+This section lists what the project did not build itself and how each piece was
+used, so that a reader can separate our contribution from the components it rests
+on.
+
+\subsection{External components}
+
+Table~\ref{tab:components} lists every external model, library, service and
+formulation the pipeline depends on. Each is used as published; none was modified.
+Everything not listed --- the trajectory extraction, the windowing, the diffusion
+model and its training, the baselines, the statistics, the tool-masking rule and
+the demonstrator --- was written for this project.
+
+\begin{center}\small
+\captionof{table}{\textit{External components used by the project, and the role of
+each.}}
+\label{tab:components}
+\begin{tabularx}{\textwidth}{@{}P{0.27\textwidth}P{0.12\textwidth}X@{}}
+\toprule
+\textbf{Component} & \textbf{Where} & \textbf{Use}\\
+\midrule
+Depth Anything V2, ViT-S weights~\cite{yang2024depthanythingv2} & Module 1 &
+  Pretrained monocular depth estimator, run unchanged to give the depth prior. Not
+  fine-tuned.\\
+EndoGaussian~\cite{liu2024endogaussian} & Module 2 & The reconstruction
+  formulation we follow (canonical Gaussians plus a learned deformation). Its code
+  is not used; Section~\ref{sec:m2} states how our implementation differs.\\
+\texttt{gsplat}~\cite{ye2025gsplat} & Modules 2, 6, 10 & Differentiable Gaussian
+  rasteriser, used to render the reconstruction and the predicted geometry.\\
+PyTorch & Modules 2--10 & Tensors, automatic differentiation and training for
+  every learned model.\\
+NumPy, SciPy, OpenCV, scikit-image, Matplotlib & All modules & Array
+  processing, signal filtering, video decoding and image operations, image metrics,
+  and figures.\\
+React, Vite, Tailwind CSS, Vitest & Module 9 & Building and testing the offline
+  clinical demonstrator; its local inference server uses the Python standard library
+  only.\\
+Google Colab (NVIDIA T4), Google Drive & Modules 1--10 & Compute for every GPU
+  stage, and storage for recordings, workspaces and checkpoints.\\
+\LaTeX{} (Tectonic engine), the department's thesis class & Report & Typesetting
+  this report from the generated tables and macros.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The ten recordings are the project's own corpus and are not redistributed with the
+code. Section~\ref{sec:repro} describes how results move from the pipeline into
+this report without being retyped.
+
+\subsection{Use of generative AI}
+
+An AI assistant, Anthropic's Claude (the Claude~5 model family), was used through
+Anthropic's Claude Code tool throughout FYP-2, from August to December 2026. The
+repository's version history records it as co-author of 113 of the project's 122
+commits; commits before August 2026 carry no such record. It was used for four
+kinds of work:
+
+\begin{itemize}
+\item writing, refactoring and debugging code for Modules~4 to~10, the test suite,
+      the demonstrator and the local inference server;
+\item drafting and revising the text of this report, the conference manuscript and
+      the presentation decks, and writing the generator that fills their tables and
+      figures from result files;
+\item checking bibliographic records against the publishers' and indexes' own
+      records, which found four wrong entries, three of them inherited from FYP-1,
+      and corrected or replaced them;
+\item the revisions made in response to the FYP-2 examiners' comments, including
+      this section.
+\end{itemize}
+
+The assistant produced no measurement. Every number in this report is read from a
+result file that the pipeline wrote when it was run on Google Colab, through the
+generator described in Section~\ref{sec:repro}; no result was typed into the report
+by a person or by the assistant. The only generative model inside the pipeline is
+our own diffusion model of Module~5. The team is responsible for the content of the
+report and for every claim made in it.
+
