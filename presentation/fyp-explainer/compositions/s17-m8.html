@@ -1,0 +1,90 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s17-mod { top: 148px; z-index: 20; }
+    #s17-mod .mod { display: inline-block; margin-right: 20px; }
+    #s17-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s17-head { top: 216px; z-index: 20; }
+
+    #s17-tb { position: absolute; left: 192px; top: 346px; width: 1536px; z-index: 20; }
+    #s17-tb .r { display: flex; align-items: baseline; gap: 24px;
+                 padding: 8px 0; border-bottom: 1px solid var(--rule); }
+    #s17-tb .r .nm { flex: 1; font-size: 29px; color: var(--dim); }
+    #s17-tb .r .cf { width: 330px; flex: none; font-family: var(--mono);
+                     font-size: 28px; color: var(--dim); }
+    #s17-tb .r .ps { width: 240px; flex: none; text-align: right;
+                     font-family: var(--mono); font-size: 28px; color: var(--dim); }
+    #s17-tb .r .mp { width: 200px; flex: none; text-align: right;
+                     font-family: var(--mono); font-size: 29px; color: var(--dim);
+                     font-variant-numeric: tabular-nums; }
+    #s17-tb .r.win .nm, #s17-tb .r.win .cf,
+    #s17-tb .r.win .ps, #s17-tb .r.win .mp { color: var(--blood); font-weight: 600; }
+    #s17-tb .hd .nm, #s17-tb .hd .cf, #s17-tb .hd .ps, #s17-tb .hd .mp {
+      font-family: var(--mono); font-size: 28px; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--flesh); font-weight: 500; }
+
+    #s17-scope { top: 604px; z-index: 20; }
+    #s17-five { position: absolute; left: 192px; top: 690px; width: 760px; z-index: 20; }
+    #s17-five .num { font-size: 104px; display: inline-block; }
+    #s17-five .lab { display: inline-block; margin-left: 20px; }
+    #s17-ctx { position: absolute; left: 192px; top: 848px; width: 1380px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s17" data-width="1920" data-height="1080">
+    <div id="s17-mod" class="col clip" data-hold data-start="0" data-duration="26.76" data-track-index="0">
+      <div class="in"><span class="mod">M8</span><span class="lab">what the configuration costs</span></div>
+    </div>
+    <div id="s17-head" class="wide clip" data-start="0.9" data-duration="25.86" data-track-index="1">
+      <div class="in"><div class="disp sm">Cheaper, and slightly better.</div></div>
+    </div>
+
+    <div id="s17-tb" class="clip" data-start="3.4" data-duration="23.36" data-track-index="2">
+      <div class="in">
+        <div class="r hd"><span class="nm">inference setting</span><span class="cf">steps &times; samples</span><span class="ps">forward passes</span><span class="mp">MPE</span></div>
+        <div class="r"><span class="nm">what we deployed, and what the paper reports</span><span class="cf">20 &times; 4</span><span class="ps">80</span><span class="mp">0.008093</span></div>
+        <div class="r win"><span class="nm">the knee of the curve</span><span class="cf">2 &times; 8</span><span class="ps">16</span><span class="mp">0.007763</span></div>
+        <div class="r"><span class="nm">the best point found anywhere in the sweep</span><span class="cf">5 &times; 8</span><span class="ps">40</span><span class="mp">0.007702</span></div>
+      </div>
+    </div>
+
+    <!-- These are not the headline number and must not be read as it. -->
+    <div id="s17-scope" class="wide clip" data-start="9.2" data-duration="17.56" data-track-index="3">
+      <div class="in"><div class="body sm dim">Swept on a 480-window subset, so these figures sit beside the headline 0.00746 rather than replacing it.</div></div>
+    </div>
+
+    <div id="s17-five" class="clip" data-start="17.4" data-duration="9.36" data-track-index="4">
+      <div class="in"><span class="num red">5&times;</span><span class="lab">faster, at no loss in accuracy &mdash; available now</span></div>
+    </div>
+
+    <div id="s17-ctx" class="clip" data-start="20.0" data-duration="6.76" data-track-index="5">
+      <div class="in"><div class="body sm dim">More headroom, untaken: an <span class="tis">8-frame</span> context scored 13.1 % better than the 32 we deployed.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s17-head .in", 0.9, 0.6);
+
+    tl.fromTo("#s17-tb .hd", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 3.4);
+    tl.fromTo("#s17-tb .r:not(.hd)", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.45, ease: "power2.out", stagger: 1.5 }, 4.0);
+
+    e("#s17-scope .in", 9.2, 0.55);
+
+    // The payoff of the scene is one multiplier, so it lands on its own.
+    tl.fromTo("#s17-five .num", { opacity: 0, scale: 0.88 },
+      { opacity: 1, scale: 1, duration: 0.55, ease: "power3.out" }, 17.4);
+    tl.fromTo("#s17-five .lab", { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power1.out" }, 18.0);
+
+    e("#s17-ctx .in", 20.0, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s17"] = tl;
+  </script>
+</template>

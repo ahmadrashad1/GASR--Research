@@ -1,0 +1,66 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s1-still { position: absolute; inset: 0; z-index: 1; }
+    #s1-still img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 46%; }
+    /* The leader goes to the anchor the root draws at 1500, 880. */
+    #s1-leader { position: absolute; left: 1232px; top: 806px; width: 262px; height: 76px; z-index: 30; }
+    #s1-leader svg { width: 100%; height: 100%; overflow: visible; }
+    #s1-tag { position: absolute; left: 902px; top: 744px; width: 360px; text-align: right; z-index: 30; }
+    #s1-line { top: 404px; z-index: 30; }
+    #s1-sub { top: 624px; z-index: 30; }
+  </style>
+
+  <div id="root" data-composition-id="s1" data-width="1920" data-height="1080">
+    <div id="s1-still" class="clip" data-start="0" data-duration="14" data-track-index="0">
+      <img src="assets/endoscope.jpg" alt="" />
+    </div>
+
+    <div id="s1-leader" class="clip" data-start="1.6" data-duration="12.4" data-track-index="1">
+      <svg viewBox="0 0 262 76">
+        <path id="s1-path" d="M4 10 H170 L258 70" fill="none" stroke="#d62828"
+              stroke-width="2" stroke-dasharray="277" stroke-dashoffset="277" />
+      </svg>
+    </div>
+
+    <div id="s1-tag" class="clip" data-start="1.9" data-duration="12.1" data-track-index="2">
+      <div class="s1-in">
+        <div class="lab" style="color:#d62828">one tracked anchor</div>
+        <div class="fig red" style="font-size:40px;margin-top:8px">0.88 px / frame</div>
+      </div>
+    </div>
+
+    <div id="s1-line" class="col clip" data-start="8.4" data-duration="5.6" data-track-index="3">
+      <div class="s1-in"><div class="disp">The whole project<br />is about this <span class="red">dot</span>.</div></div>
+    </div>
+
+    <div id="s1-sub" class="col clip" data-start="10.8" data-duration="3.2" data-track-index="4">
+      <div class="s1-in"><div class="body dim">One point of tissue, and how far it moves between two frames.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // The still is the ground the dot sits on, then it is taken away so the dot
+    // is the only thing left. A slow push keeps the frame alive while it goes.
+    tl.fromTo("#s1-still img", { scale: 1.0 }, { scale: 1.06, duration: 8.5, ease: "power1.inOut" }, 0);
+    tl.fromTo("#s1-still", { opacity: 1 }, { opacity: 0, duration: 3.0, ease: "power2.inOut" }, 5.5);
+
+    // The leader draws itself toward the anchor rather than fading in. Plain
+    // dash-offset, not DrawSVGPlugin: that one is not in the free GSAP build.
+    tl.fromTo("#s1-path", { strokeDashoffset: 277 },
+      { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, 1.6);
+    tl.fromTo("#s1-leader", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 1.6);
+    tl.fromTo("#s1-tag .s1-in", { opacity: 0, x: 14 }, { opacity: 1, x: 0, duration: 0.47, ease: "power2.out" }, 1.9);
+
+    // The label is red while it sits on the image; once the image is gone the
+    // ink has to carry on white, so it changes with the ground, not after it.
+    tl.to("#s1-tag .lab", { color: "#a85a4a", duration: 1.2 }, 6.2);
+
+    tl.fromTo("#s1-line .s1-in", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, 8.4);
+    tl.fromTo("#s1-sub .s1-in", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, 10.8);
+
+    window.__timelines["s1"] = tl;
+  </script>
+</template>

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/fonts/surgical.css" />
+    <style>
+      /* ================================================================
+         The project's own design system. Inherited unchanged from the
+         deck, the report, the demonstrator and the viva film, so that a
+         panel sees one project and not four. Nothing here was chosen for
+         this film alone; see SPEC.md "Design: inherited, not invented".
+         ================================================================ */
+      :root {
+        --ground: #ffffff;
+        --panel: #f7f3f2;
+        --qpanel: #fbf1f0;
+        --ink: #2a1412;
+        --blood: #d62828;   /* the claim, our number, one word a shot. Nowhere else. */
+        --flesh: #a85a4a;   /* only ever what we are measured against */
+        --dim: #6f5b58;     /* provenance, sources, units */
+        --rule: #e3dad8;   /* borders and hairlines only */
+        --faint: #998782; /* the quietest text that still clears 3:1 on white */
+        --sans: 'IBM Plex Sans', system-ui, sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px; height: 1080px; overflow: hidden;
+        background: var(--ground);
+      }
+      #root { position: relative; width: 100%; height: 100%; font-family: var(--sans); }
+
+      /* --- type scale --------------------------------------------------
+         28 px is the floor. This will be played off a projector in a room;
+         the deck's 19 px label does not survive that.
+         ----------------------------------------------------------------- */
+      .lab {                        /* mono kicker, uppercase */
+        font-family: var(--mono); font-weight: 500; font-size: 28px;
+        letter-spacing: .13em; text-transform: uppercase; color: var(--flesh);
+      }
+      .lab.dim { color: var(--dim); }
+      .mod {                        /* the module number, large and quiet */
+        font-family: var(--mono); font-weight: 600; font-size: 40px;
+        letter-spacing: .04em; color: var(--faint);
+      }
+      .disp {                       /* the display line */
+        font-weight: 600; font-size: 72px; line-height: 1.11;
+        letter-spacing: -.015em; color: var(--ink);
+      }
+      .disp.sm { font-size: 54px; }
+      .disp.lg { font-size: 92px; }
+      .num {                        /* the hero number */
+        font-weight: 600; font-size: 140px; line-height: 1;
+        letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums;
+      }
+      .num.sm { font-size: 96px; }
+      .body {
+        font-weight: 400; font-size: 32px; line-height: 1.45; color: var(--ink);
+      }
+      .body.sm { font-size: 28px; line-height: 1.4; }
+      .body.dim { color: var(--dim); }
+      .fig {                        /* a measured value, always mono */
+        font-family: var(--mono); font-weight: 500; font-size: 29px;
+        letter-spacing: .01em; color: var(--ink); font-variant-numeric: tabular-nums;
+      }
+      .q {                          /* a question put to us */
+        font-weight: 500; font-style: italic; font-size: 36px;
+        line-height: 1.32; color: var(--blood);
+      }
+      .red { color: var(--blood); }
+      .tis { color: var(--flesh); }
+      .dimc { color: var(--dim); }
+      .strike { text-decoration: line-through; text-decoration-thickness: 3px;
+                text-decoration-color: var(--blood); color: var(--dim); }
+      .hr { height: 1px; background: var(--rule); }
+
+      /* --- layout ------------------------------------------------------
+         Two columns everywhere: argument on the left, apparatus on the
+         right. Scenes that are a single table (the ranking, the gates)
+         take the full width instead.
+         ----------------------------------------------------------------- */
+      /* 192 px is the title-safe margin at 1920 wide. Every line of type in
+         this film sits inside it, because it will be projected. */
+      .col  { position: absolute; left: 192px; width: 1024px; }
+      .wide { position: absolute; left: 192px; width: 1536px; }
+      /* For a block low in the frame, once the tracked anchor is on screen:
+         stops short of the corner the anchor owns. */
+      .wide.clear { width: 1380px; }
+      .stage { position: absolute; left: 1272px; top: 250px;
+               width: 456px; height: 560px; }
+      .qblock {
+        background: var(--qpanel); border-left: 3px solid var(--blood);
+        padding: 22px 28px;
+      }
+      .plate { background: var(--panel); padding: 26px 30px; }
+
+      /* --- a row in a measured table ----------------------------------- */
+      .row { display: flex; align-items: baseline; gap: 20px;
+             padding: 7px 0; border-bottom: 1px solid var(--rule); }
+      .row .nm { flex: 1; font-size: 29px; color: var(--dim); }
+      .row .vl { font-family: var(--mono); font-size: 29px; color: var(--dim);
+                 font-variant-numeric: tabular-nums; }
+      .row.ours .nm, .row.ours .vl { color: var(--blood); font-weight: 600; }
+      .row.ref  .nm, .row.ref  .vl { color: var(--flesh); }
+
+      /* --- the tracked anchor ------------------------------------------
+         One real tracked point. It enters in s06, the moment the film
+         explains identity preservation, and is still on screen in the last
+         frame. It lives in the root, not a scene, so it is genuinely
+         continuous and never re-enters. The lower-right corner inside the
+         title-safe box is reserved for it: no scene puts content there.
+         ----------------------------------------------------------------- */
+      #anchor {
+        position: absolute; left: 1707px; top: 889px; z-index: 41;
+        width: 14px; height: 14px; border-radius: 50%; background: var(--blood);
+      }
+      #anchor-ring {
+        position: absolute; left: 1693px; top: 875px; z-index: 40;
+        width: 42px; height: 42px; border-radius: 50%;
+        border: 2px solid var(--blood); opacity: .32;
+      }
+      #anchor-lab {
+        position: absolute; left: 1478px; top: 930px; z-index: 41;
+        width: 250px; text-align: right;
+        font-family: var(--mono); font-size: 28px; letter-spacing: .1em;
+        text-transform: uppercase; color: var(--flesh);
+      }
+
+      /* --- scene hosts -------------------------------------------------- */
+      .scene { position: absolute; inset: 0; z-index: 10; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="709.19"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- Twenty-one scenes, one per shot of SPEC.md. Every scene carries
+           data-hold: in a narrated film the voice is the clock, and a shot
+           that stops moving while the narration keeps going is the point,
+           not a dead stretch. The holds here are all of that kind. Every start and
+           duration below is the measured length of that scene's narration
+           lines plus its lead-in and tail; see SPEC.md "Shots". Retiming a
+           scene means re-cutting its voice lines, not nudging a number. -->
+      <div class="scene clip" data-hold id="s01" data-composition-id="s01" data-composition-src="compositions/s01-open.html"     data-start="0"      data-duration="28.02" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s02" data-composition-id="s02" data-composition-src="compositions/s02-idea.html"     data-start="28.02"  data-duration="31.91" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s03" data-composition-id="s03" data-composition-src="compositions/s03-pipeline.html" data-start="59.93"  data-duration="14.36" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s04" data-composition-id="s04" data-composition-src="compositions/s04-m1.html"       data-start="74.29"  data-duration="29.84" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s05" data-composition-id="s05" data-composition-src="compositions/s05-m2.html"       data-start="104.13" data-duration="27.17" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s06" data-composition-id="s06" data-composition-src="compositions/s06-m3.html"       data-start="131.30" data-duration="29.27" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s07" data-composition-id="s07" data-composition-src="compositions/s07-m4.html"       data-start="160.57" data-duration="26.34" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s08" data-composition-id="s08" data-composition-src="compositions/s08-m5.html"       data-start="186.91" data-duration="29.15" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s09" data-composition-id="s09" data-composition-src="compositions/s09-arch.html"     data-start="216.06" data-duration="19.22" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s10" data-composition-id="s10" data-composition-src="compositions/s10-defect.html"   data-start="235.28" data-duration="61.65" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s11" data-composition-id="s11" data-composition-src="compositions/s11-repair.html"   data-start="296.93" data-duration="21.53" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s12" data-composition-id="s12" data-composition-src="compositions/s12-gates.html"    data-start="318.46" data-duration="64.93" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s13" data-composition-id="s13" data-composition-src="compositions/s13-m6.html"       data-start="383.39" data-duration="32.89" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s14" data-composition-id="s14" data-composition-src="compositions/s14-trust.html"    data-start="416.28" data-duration="12.54" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s15" data-composition-id="s15" data-composition-src="compositions/s15-m7.html"       data-start="428.82" data-duration="45.22" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s16" data-composition-id="s16" data-composition-src="compositions/s16-sig.html"      data-start="474.04" data-duration="35.90" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s17" data-composition-id="s17" data-composition-src="compositions/s17-m8.html"       data-start="509.94" data-duration="26.76" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s18" data-composition-id="s18" data-composition-src="compositions/s18-m9.html"       data-start="536.70" data-duration="29.86" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s19" data-composition-id="s19" data-composition-src="compositions/s19-m10.html"      data-start="566.56" data-duration="44.88" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s20" data-composition-id="s20" data-composition-src="compositions/s20-defence.html"  data-start="611.44" data-duration="74.92" data-track-kind="graphics" data-track-index="0"></div>
+      <div class="scene clip" data-hold id="s21" data-composition-id="s21" data-composition-src="compositions/s21-close.html"    data-start="686.36" data-duration="22.83" data-track-kind="graphics" data-track-index="0"></div>
+
+      <!-- The tracked anchor. Enters at 146.87 s, the word "identity" in
+           module three, and never leaves. Three rows rather than one
+           wrapper, so each can be retimed on its own in Studio. -->
+      <div id="anchor-ring" class="clip" data-start="147.4"  data-duration="561.79" data-track-kind="graphics" data-track-index="1"></div>
+      <div id="anchor"      class="clip" data-start="146.87" data-duration="562.32" data-track-kind="graphics" data-track-index="2"></div>
+      <div id="anchor-lab"  class="clip" data-start="148.2"  data-duration="560.99" data-track-kind="graphics" data-track-index="3">anchor 41 · tracked</div>
+
+      <!-- Narration. Fifty lines, each its own clip so a line can be
+           re-synthesised and retimed without touching the others. Written
+           and measured by audio_request.json; the scene durations above are
+           derived from these lengths, so a change here is a change there. -->
+      <audio id="v-l01" src="assets/voice/l01.wav" data-start="2.2"    data-duration="8.45"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l02" src="assets/voice/l02.wav" data-start="11.4"   data-duration="7.12"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l03" src="assets/voice/l03.wav" data-start="19.27"  data-duration="7.45"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l04" src="assets/voice/l04.wav" data-start="28.92"  data-duration="8.72"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l05" src="assets/voice/l05.wav" data-start="38.24"  data-duration="10.5"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l06" src="assets/voice/l06.wav" data-start="49.34"  data-duration="9.39"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l07" src="assets/voice/l07.wav" data-start="60.83"  data-duration="8.21"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l08" src="assets/voice/l08.wav" data-start="69.64"  data-duration="3.24"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l09" src="assets/voice/l09.wav" data-start="75.19"  data-duration="15.3"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l10" src="assets/voice/l10.wav" data-start="91.09"  data-duration="11.84" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l11" src="assets/voice/l11.wav" data-start="105.03" data-duration="10.37" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l12" src="assets/voice/l12.wav" data-start="116.0"  data-duration="14.1"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l13" src="assets/voice/l13.wav" data-start="132.2"  data-duration="13.97" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l14" src="assets/voice/l14.wav" data-start="146.87" data-duration="12.5"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l15" src="assets/voice/l15.wav" data-start="161.47" data-duration="10.64" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l16" src="assets/voice/l16.wav" data-start="172.71" data-duration="12.99" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l17" src="assets/voice/l17.wav" data-start="187.81" data-duration="10.56" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l18" src="assets/voice/l18.wav" data-start="199.07" data-duration="15.79" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l19" src="assets/voice/l19.wav" data-start="216.96" data-duration="16.92" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l20" src="assets/voice/l20.wav" data-start="236.38" data-duration="3.46"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l21" src="assets/voice/l21.wav" data-start="240.69" data-duration="15.38" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l22" src="assets/voice/l22.wav" data-start="256.92" data-duration="16.66" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l23" src="assets/voice/l23.wav" data-start="274.43" data-duration="21.1"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l24" src="assets/voice/l24.wav" data-start="297.83" data-duration="19.03" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l25" src="assets/voice/l25.wav" data-start="319.36" data-duration="11.39" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l26" src="assets/voice/l26.wav" data-start="331.45" data-duration="22.42" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l27" src="assets/voice/l27.wav" data-start="354.57" data-duration="20.93" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l28" src="assets/voice/l28.wav" data-start="376.20" data-duration="5.89"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l29" src="assets/voice/l29.wav" data-start="384.29" data-duration="12.52" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l30" src="assets/voice/l30.wav" data-start="397.41" data-duration="17.66" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l31" src="assets/voice/l31.wav" data-start="417.18" data-duration="10.24" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l32" src="assets/voice/l32.wav" data-start="429.82" data-duration="7.66"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l33" src="assets/voice/l33.wav" data-start="438.18" data-duration="14.25" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l34" src="assets/voice/l34.wav" data-start="453.13" data-duration="19.11" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l35" src="assets/voice/l35.wav" data-start="474.94" data-duration="19.9"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l36" src="assets/voice/l36.wav" data-start="495.54" data-duration="13.1"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l37" src="assets/voice/l37.wav" data-start="510.84" data-duration="15.91" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l38" src="assets/voice/l38.wav" data-start="527.35" data-duration="8.15"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l39" src="assets/voice/l39.wav" data-start="537.60" data-duration="12.22" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l40" src="assets/voice/l40.wav" data-start="550.42" data-duration="14.93" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l41" src="assets/voice/l41.wav" data-start="567.46" data-duration="13.27" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l42" src="assets/voice/l42.wav" data-start="581.48" data-duration="22.51" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l43" src="assets/voice/l43.wav" data-start="604.74" data-duration="5.21"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l44" src="assets/voice/l44.wav" data-start="612.44" data-duration="4.59"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l45" src="assets/voice/l45.wav" data-start="617.93" data-duration="16.94" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l46" src="assets/voice/l46.wav" data-start="635.77" data-duration="16.26" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l47" src="assets/voice/l47.wav" data-start="652.92" data-duration="15.42" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l48" src="assets/voice/l48.wav" data-start="669.25" data-duration="15.62" data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l49" src="assets/voice/l49.wav" data-start="687.36" data-duration="3.86"  data-track-kind="audio" data-track-index="4"></audio>
+      <audio id="v-l50" src="assets/voice/l50.wav" data-start="692.02" data-duration="14.16" data-track-kind="audio" data-track-index="4"></audio>
+
+      <!-- Music. One retrieved cue, placed three times where it earns its
+           keep rather than looped nineteen times under a twelve-minute
+           film: under the opening question, as the riser into the ranking,
+           and under the close. Premixed to one file by
+           assets/make_audio.sh, which holds the placements and the levels;
+           it sits at -31 LUFS under the voice and peaks at -1 dBTP. -->
+      <audio id="bed" src="assets/bed.mp3" data-start="0" data-duration="709.19" data-track-kind="audio" data-track-index="5"></audio>
+
+      <!-- One low tick as each measured number lands. Times live in
+           assets/make_audio.sh; retime a number there as well as here. -->
+      <audio id="ticks" src="assets/ticks.mp3" data-start="0" data-duration="709.19" data-track-kind="audio" data-track-index="6"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+
+      // The root animates only its own elements: the anchor's single pulse
+      // as it is identified, at 147.4 s. After that it never moves again,
+      // which is the point of it.
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#anchor", { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.5, ease: "power3.out" }, 146.87);
+      tl.fromTo("#anchor-ring", { scale: 0.45, opacity: 0 },
+        { scale: 1, opacity: 0.32, duration: 0.7, ease: "power2.out" }, 147.4);
+      tl.to("#anchor-ring", { scale: 1.6, opacity: 0, duration: 1.0, ease: "power2.out" }, 148.1);
+      tl.to("#anchor-ring", { scale: 1, opacity: 0.32, duration: 0.01 }, 149.2);
+      tl.fromTo("#anchor-lab", { opacity: 0, x: 14 },
+        { opacity: 1, x: 0, duration: 0.6, ease: "power2.out" }, 148.2);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

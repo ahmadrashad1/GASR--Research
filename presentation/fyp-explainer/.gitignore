@@ -1,0 +1,21 @@
+# Patient-derived imagery. NEVER commit a real surgical frame.
+# endoscope.jpg is a frame from a laparoscopic recording; demo.png is a
+# screenshot of the clinical demonstrator showing one. Both are needed to
+# build the film and neither belongs in a public repository.
+assets/endoscope.jpg
+assets/demo.png
+
+# Generated sound. Reproducible and large:
+#   voice/l01..l50.wav  — Kokoro-82M, am_michael at speed 0.95, from audio_request.json
+#   bgm/track.mp3       — retrieved underscore
+#   bed.mp3, ticks.mp3  — built by assets/make_audio.sh, both exactly 709.19 s
+assets/voice/
+assets/bgm/
+assets/bed.mp3
+assets/ticks.mp3
+
+# Render output and the CLI's own working directories.
+renders/
+.hyperframes/
+.media/
+node_modules/

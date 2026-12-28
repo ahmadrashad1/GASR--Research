@@ -10,8 +10,25 @@ DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 # CONFIG
 # ════════════════════════════════════════════════════════════════════
 N_ANCHOR     = 512
-WINDOW_SIZE  = 4
-PRED_STEPS   = [1, 2, 3]
+WINDOW_SIZE  = 32       # was 4. Raised to test whether a longer context supplies the
+                         # magnitude information the model was missing -- at ~30fps this
+                         # is ~1s of history, enough to span a cardiac cycle, where W=4
+                         # could not span any periodic structure at all. Costs ~11% of
+                         # the windows (a window needs W+k frames) and 8x the context
+                         # tensor on disk. Module 8 Study B measures whether it paid.
+# The horizons the dataset carries, and therefore the only ones the model can ever
+# learn. Module 5's MAX_PRED_STEP only sizes the embedding TABLE: a row the data never
+# visits keeps its random initialisation, and asking for that horizon later returns
+# confident nonsense rather than an error. Until 2026-11-24 this read [1, 2, 3] while
+# MAX_PRED_STEP was 8, so rows 4-8 were untrained and k>3 was never a prediction.
+#
+# 5 and 10 are added to reach a ten-frame horizon (~1/3 s at 30fps). 1, 2 and 3 stay so
+# every number already reported remains directly comparable, and 5 gives the error-vs-
+# horizon curve a point between 3 and 10 instead of a straight line through two.
+#
+# Cost: windows are built per horizon, so this is ~1.7x the dataset and ~1.7x the
+# training time -- about 18 h against the 11 h the [1, 2, 3] run took.
+PRED_STEPS   = [1, 2, 3, 5, 10]
 VAL_FRAC     = 0.20
 SEED         = 42                       # reproducible FPS anchor selection
 # Savitzky-Golay temporal smoothing, applied per-video to the raw trajectory before
@@ -195,7 +212,11 @@ for vi, ws_name in enumerate(workspace_names):
     traj_full = np.load(traj_path)      # (N_F, N_G, 3)
     N_F, N_G, _ = traj_full.shape
     if N_F <= WINDOW_SIZE + max(PRED_STEPS):
-        print(f'  ⚠️  {ws_name}: too few frames ({N_F}) — skip')
+        # Raising max(PRED_STEPS) raises this bar, so a longer horizon can quietly
+        # shrink the dataset by excluding whole videos. Say which number did it.
+        print(f'  ⚠️  {ws_name}: too few frames ({N_F}) — needs more than '
+              f'WINDOW_SIZE + max(PRED_STEPS) = {WINDOW_SIZE} + {max(PRED_STEPS)} = '
+              f'{WINDOW_SIZE + max(PRED_STEPS)} — skip')
         continue
 
     rng = np.random.default_rng(SEED + vi)     # reproducible, independent per video
@@ -357,6 +378,55 @@ np.save(f'{COMBINED_DIR}/train_video_id.npy', train_vid)
 np.save(f'{COMBINED_DIR}/val_video_id.npy',   val_vid)
 np.save(f'{COMBINED_DIR}/train_pred_step.npy', train_ps)
 np.save(f'{COMBINED_DIR}/val_pred_step.npy',   val_ps)
+
+# ── Verify every write actually landed, before the metadata is written ──
+# Google Drive is mounted through a FUSE layer that buffers: np.save can return
+# while the bytes are still in flight, and the file left behind then has a header
+# promising the full array over a body that was never finished. numpy does raise
+# on that -- but only in whichever module reads it next, which may be hours later
+# and in a different cell, and the message ("file seems not fully written?") points
+# at the reader rather than at the write that failed here.
+#
+# Each file is checked two ways: its byte length against what the array in memory
+# needs, and an actual read of its last record, which forces the FUSE layer to
+# fetch the end of the file rather than serving a cached prefix.
+#
+# This runs BEFORE module4_metadata.json is written, which makes that file a commit
+# marker: if it exists, every array beside it was verified complete. The provenance
+# guards in Modules 5, 6 and 7 compare the arrays against it and rely on that.
+_written = {
+    'train_inputs.npy': train_inp,     'train_targets.npy': train_tgt,
+    'val_inputs.npy':   val_inp,       'val_targets.npy':   val_tgt,
+    'train_deltas.npy': train_deltas,  'val_deltas.npy':    val_deltas,
+    'train_disp_norm.npy': train_disp_norm, 'val_disp_norm.npy': val_disp_norm,
+    'train_video_id.npy':  train_vid,  'val_video_id.npy':  val_vid,
+    'train_pred_step.npy': train_ps,   'val_pred_step.npy': val_ps,
+}
+_damaged = []
+for _fn, _arr in _written.items():
+    _path = f'{COMBINED_DIR}/{_fn}'
+    try:
+        _on_disk = os.path.getsize(_path)
+        if _on_disk < _arr.nbytes:
+            _damaged.append(f'{_fn}: {_on_disk / 1e6:.1f} MB on disk, needs at least '
+                            f'{_arr.nbytes / 1e6:.1f} MB -- the write did not finish')
+            continue
+        _tail = np.load(_path, mmap_mode='r')[-1]     # touches the final record
+        if np.asarray(_tail).shape != _arr[-1].shape:
+            _damaged.append(f'{_fn}: last record is {np.asarray(_tail).shape}, '
+                            f'expected {_arr[-1].shape}')
+    except Exception as _e:
+        _damaged.append(f'{_fn}: {type(_e).__name__}: {_e}')
+
+if _damaged:
+    raise SystemExit(
+        '\n  ✗ MODULE 4 ARRAYS DID NOT SURVIVE THE WRITE\n      '
+        + '\n      '.join(_damaged)
+        + f'\n\n    {COMBINED_DIR} is on Google Drive, whose writes are buffered and can\n'
+          '    be reported as complete before they are. module4_metadata.json has NOT\n'
+          '    been written, so nothing downstream will treat this dataset as usable.\n'
+          '    Re-run this cell. If it fails again, remount Drive and re-run it.')
+print(f'  ✅ Verified   : {len(_written)} arrays written complete to {COMBINED_DIR}')
 
 meta4_out = {
     'videos'            : per_video_stats,

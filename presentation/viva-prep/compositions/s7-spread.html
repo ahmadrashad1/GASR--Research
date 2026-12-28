@@ -1,0 +1,69 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s7-lab { top: 128px; } #s7-q { top: 166px; }
+    /* Five sampled futures around the anchor the root holds at 1500, 880, and
+       the circle their spread describes. The spread IS the confidence. */
+    #s7-field { position: absolute; left: 1280px; top: 660px; width: 440px; height: 440px; z-index: 30; }
+    .s7-f { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: #d62828; opacity: .34; }
+    #s7-circ { position: absolute; left: 150px; top: 130px; width: 180px; height: 180px;
+               border: 2px dashed #d62828; border-radius: 50%; opacity: .5; }
+    #s7-r { position: absolute; left: 148px; top: 86px; }
+    #s7-ans  { top: 338px; } #s7-why { top: 546px; width: 1120px; }
+    #s7-stats { position: absolute; left: 120px; top: 736px; display: flex; gap: 96px; z-index: 20; }
+    .s7-s .v { font-weight: 600; font-size: 74px; color: #2a1412; letter-spacing: -.03em; }
+    .s7-s .v.red { color: #d62828; }
+    .s7-s .l { margin-top: 6px; }
+  </style>
+
+  <div id="root" data-composition-id="s7" data-width="1920" data-height="1080">
+    <div id="s7-lab" class="col clip" data-start="0" data-duration="18" data-track-index="0">
+      <div class="s7-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s7-q" class="qblock clip" data-start="0.1" data-duration="17.9" data-track-index="1">
+      <div class="s7-in"><div class="q">“Why a diffusion model, and not a regressor?”</div></div>
+    </div>
+
+    <div id="s7-field" class="clip" data-start="2.6" data-duration="15.4" data-track-index="2">
+      <div class="s7-f" id="s7-f1" style="left:196px;top:174px"></div>
+      <div class="s7-f" id="s7-f2" style="left:258px;top:206px"></div>
+      <div class="s7-f" id="s7-f3" style="left:214px;top:252px"></div>
+      <div class="s7-f" id="s7-f4" style="left:170px;top:224px"></div>
+      <div class="s7-f" id="s7-f5" style="left:246px;top:160px"></div>
+      <div id="s7-circ"></div>
+      <div id="s7-r" class="lab" style="color:#d62828">spread</div>
+    </div>
+
+    <div id="s7-ans" class="col clip" data-start="4.6" data-duration="13.4" data-track-index="3">
+      <div class="s7-in"><div class="disp sm">One context window,<br /><span class="red">five</span> plausible futures.</div></div>
+    </div>
+    <div id="s7-why" class="col clip" data-start="7.4" data-duration="10.6" data-track-index="4">
+      <div class="s7-in"><div class="body dim">The spread between them <em>is</em> the confidence estimate. No extra training, no extra supervision — it falls out of the generative formulation.</div></div>
+    </div>
+    <div id="s7-stats" class="clip" data-hold data-start="11.0" data-duration="7.0" data-track-index="5">
+      <div class="s7-s" id="s7-s1"><div class="v">r = 0.76</div><div class="l lab">spread against realised error</div></div>
+      <div class="s7-s" id="s7-s2"><div class="v red">0 of 11</div><div class="l lab">baselines offering any confidence</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s7-lab .s7-in", 0); e("#s7-q .s7-in", 0.1);
+
+    // The futures arrive one at a time; only once they are all there does the
+    // circle close around them, because the spread is a consequence, not a prop.
+    for (let i = 1; i <= 5; i++)
+      tl.fromTo("#s7-f" + i, { opacity: 0, scale: 0.4 },
+        { opacity: 0.34, scale: 1, duration: 0.34, ease: "power3.out" }, 2.6 + (i - 1) * 0.26);
+    tl.fromTo("#s7-circ", { opacity: 0, scale: 0.55 },
+      { opacity: 0.5, scale: 1, duration: 0.7, ease: "power2.out" }, 4.3);
+    tl.fromTo("#s7-r", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 4.8);
+
+    e("#s7-ans .s7-in", 4.6); e("#s7-why .s7-in", 7.4);
+    tl.fromTo("#s7-s1", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 11.0);
+    tl.fromTo("#s7-s2", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 11.2);
+    window.__timelines["s7"] = tl;
+  </script>
+</template>

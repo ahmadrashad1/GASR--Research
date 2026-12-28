@@ -1,0 +1,70 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s5-lab { top: 128px; } #s5-q { top: 166px; }
+    #s5-ladder { position: absolute; left: 120px; top: 300px; width: 1000px; z-index: 20; }
+    .s5-r { display: flex; align-items: baseline; gap: 18px; padding: 5px 0;
+            border-bottom: 1px solid #e3dad8; }
+    .s5-r .nm { font-size: 28px; color: #6f5b58; flex: 1; }
+    .s5-r .mp { font-family: var(--mono); font-size: 28px; color: #6f5b58; }
+    .s5-r.ours .nm, .s5-r.ours .mp { color: #d62828; font-weight: 600; }
+    #s5-num { position: absolute; left: 1210px; top: 318px; width: 690px; z-index: 20; }
+    #s5-gain { position: absolute; left: 1210px; top: 596px; width: 690px; z-index: 20; }
+    #s5-gain .g { font-family: var(--mono); font-size: 30px; color: #2a1412; margin-bottom: 12px; }
+    #s5-stats { top: 872px; width: 1660px; }
+  </style>
+
+  <div id="root" data-composition-id="s5" data-width="1920" data-height="1080">
+    <div id="s5-lab" class="col clip" data-start="0" data-duration="22" data-track-index="0">
+      <div class="s5-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s5-q" class="qblock clip" data-start="0.1" data-duration="21.9" data-track-index="1">
+      <div class="s5-in"><div class="q">“How do you know this result is not noise?”</div></div>
+    </div>
+
+    <div id="s5-ladder" class="clip" data-start="2.4" data-duration="19.6" data-track-index="2">
+      <div class="s5-r ours" id="s5-r1"><span class="nm">Ours — diffusion</span><span class="mp">0.00746</span></div>
+      <div class="s5-r" id="s5-r2"><span class="nm">MLP regressor</span><span class="mp">0.00805</span></div>
+      <div class="s5-r" id="s5-r3"><span class="nm">LSTM (per-point)</span><span class="mp">0.00806</span></div>
+      <div class="s5-r" id="s5-r4"><span class="nm">GRU (per-point)</span><span class="mp">0.00809</span></div>
+      <div class="s5-r" id="s5-r5"><span class="nm">Constant velocity</span><span class="mp">0.00821</span></div>
+      <div class="s5-r" id="s5-r6"><span class="nm">PointLSTM — base paper</span><span class="mp">0.00839</span></div>
+      <div class="s5-r" id="s5-r7"><span class="nm">Transformer (deterministic)</span><span class="mp">0.00929</span></div>
+      <div class="s5-r" id="s5-r8"><span class="nm">Zero motion</span><span class="mp">0.00940</span></div>
+      <div class="s5-r" id="s5-r9"><span class="nm">Constant acceleration</span><span class="mp">0.01094</span></div>
+      <div class="s5-r" id="s5-r10"><span class="nm">Kalman filter (CV)</span><span class="mp">0.01549</span></div>
+      <div class="s5-r" id="s5-r11"><span class="nm">Linear fit over window</span><span class="mp">0.02232</span></div>
+    </div>
+
+    <div id="s5-num" class="clip" data-start="6.6" data-duration="15.4" data-track-index="3">
+      <div class="s5-in"><div class="num red">0.00746</div><div class="lab" style="margin-top:10px">mean point error · 1st of 11</div></div>
+    </div>
+    <div id="s5-gain" class="clip" data-start="9.6" data-duration="12.4" data-track-index="4">
+      <div class="s5-in">
+        <div class="g">+20.6 % over assuming no motion</div>
+        <div class="g">+7.3 % over the next best method</div>
+      </div>
+    </div>
+    <div id="s5-stats" class="col clip" data-hold data-start="12.6" data-duration="9.4" data-track-index="5">
+      <div class="s5-in"><div class="body">Paired across the ten recordings, not pooled: <span class="red">nine of ten</span>, exact two-sided Wilcoxon p = 0.010, every comparison surviving Holm correction at worst adjusted p = 0.014.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s5-lab .s5-in", 0); e("#s5-q .s5-in", 0.1);
+
+    // The ladder builds top down, 0.2 s a row: a ranking read in order, not a
+    // chart dropped on screen.
+    for (let i = 1; i <= 11; i++)
+      tl.fromTo("#s5-r" + i, { opacity: 0, x: -16 },
+        { opacity: 1, x: 0, duration: 0.36, ease: "power2.out" }, 2.4 + (i - 1) * 0.2);
+
+    tl.fromTo("#s5-num .s5-in", { opacity: 0, scale: 0.94 },
+      { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 6.6);
+    e("#s5-gain .s5-in", 9.6); e("#s5-stats .s5-in", 12.6);
+    window.__timelines["s5"] = tl;
+  </script>
+</template>

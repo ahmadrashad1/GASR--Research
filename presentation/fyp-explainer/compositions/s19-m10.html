@@ -1,0 +1,84 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s19-mod { top: 138px; z-index: 20; }
+    #s19-mod .mod { display: inline-block; margin-right: 20px; }
+    #s19-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s19-q { top: 206px; z-index: 20; }
+    #s19-leave { top: 348px; z-index: 20; }
+
+    /* The study leaves geometry entirely, so the picture does too: a
+       rendered frame scored against the real future frame, in decibels. */
+    #s19-tb { position: absolute; left: 192px; top: 472px; width: 1180px; z-index: 20; }
+    #s19-tb .r { display: flex; align-items: baseline; gap: 22px;
+                 padding: 11px 0; border-bottom: 1px solid var(--rule); }
+    #s19-tb .r .nm { flex: 1; font-size: 29px; color: var(--dim); }
+    #s19-tb .r .vl { width: 190px; flex: none; text-align: right;
+                     font-family: var(--mono); font-size: 29px; color: var(--dim);
+                     font-variant-numeric: tabular-nums; }
+    #s19-tb .r .wn { width: 220px; flex: none; text-align: right;
+                     font-family: var(--mono); font-size: 28px; color: var(--dim); }
+    #s19-tb .r.key .nm, #s19-tb .r.key .vl, #s19-tb .r.key .wn {
+      color: var(--blood); font-weight: 600; }
+    #s19-tb .hd .nm, #s19-tb .hd .vl, #s19-tb .hd .wn {
+      font-family: var(--mono); font-size: 28px; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--flesh); font-weight: 500; }
+
+    #s19-how { top: 732px; z-index: 20; }
+    #s19-real { position: absolute; left: 192px; top: 860px; width: 1380px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s19" data-width="1920" data-height="1080">
+    <div id="s19-mod" class="col clip" data-hold data-start="0" data-duration="44.88" data-track-index="0">
+      <div class="in"><span class="mod">M10</span><span class="lab">the hardest question</span></div>
+    </div>
+
+    <!-- The attack, put in the panel's own words before they can. -->
+    <div id="s19-q" class="wide clip" data-start="0.9" data-duration="43.98" data-track-index="1">
+      <div class="in"><div class="q">&ldquo;You trained the model against the reconstruction&rsquo;s own output.<br />Has it learned tissue motion, or has it learned the reconstruction&rsquo;s artefacts?&rdquo;</div></div>
+    </div>
+
+    <div id="s19-leave" class="wide clip" data-start="14.9" data-duration="29.98" data-track-index="2">
+      <div class="in"><div class="disp sm">Then stop scoring geometry.</div></div>
+    </div>
+
+    <div id="s19-tb" class="clip" data-start="19.4" data-duration="25.48" data-track-index="3">
+      <div class="in">
+        <div class="r hd"><span class="nm">rendered against the real future frame</span><span class="vl">median gain</span><span class="wn">recordings · p</span></div>
+        <div class="r key"><span class="nm">inside the tissue mask</span><span class="vl">+0.65 dB</span><span class="wn">9 of 10 · 0.004</span></div>
+        <div class="r"><span class="nm">over the whole frame</span><span class="vl">+0.39 dB</span><span class="wn">8 of 10 · 0.027</span></div>
+      </div>
+    </div>
+
+    <div id="s19-how" class="wide clip" data-start="29.0" data-duration="15.88" data-track-index="4">
+      <div class="in"><div class="body sm dim">240 renders from 80 held-out origins. The predicted geometry is rendered and compared with the frame that actually followed &mdash; so the measurement touches the reconstruction only through the renderer, and never through the thing the model was trained on. Inside the mask the prediction recovers 12 % of the available quality headroom.</div></div>
+    </div>
+
+    <div id="s19-real" class="clip" data-start="38.2" data-duration="6.68" data-track-index="5">
+      <div class="in"><div class="disp">A gain the supervision target cannot explain.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s19-q .in", 0.9, 0.7);
+    e("#s19-leave .in", 14.9, 0.6);
+
+    tl.fromTo("#s19-tb .hd", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 19.4);
+    tl.fromTo("#s19-tb .r:not(.hd)", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.5, ease: "power2.out", stagger: 2.6 }, 20.0);
+
+    e("#s19-how .in", 29.0, 0.6);
+
+    // The last line of the section is the answer, and it arrives alone.
+    e("#s19-real .in", 38.2, 0.7);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s19"] = tl;
+  </script>
+</template>

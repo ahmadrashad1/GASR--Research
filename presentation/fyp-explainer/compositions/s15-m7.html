@@ -1,0 +1,111 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s15-mod { top: 128px; z-index: 20; }
+    #s15-mod .mod { display: inline-block; margin-right: 20px; }
+    #s15-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s15-head { top: 190px; z-index: 20; }
+    #s15-prot { top: 250px; z-index: 20; }
+
+    /* The comparison. The slide to leave on screen when a panel asks what
+       the project is worth, so it is the full table rather than a summary
+       of it: every method, its family, its size, its score. */
+    #s15-tb { position: absolute; left: 192px; top: 352px; width: 1536px; z-index: 20; }
+    .s15-r { display: flex; align-items: center; gap: 20px; line-height: 1.16;
+             padding: 2px 0; border-bottom: 1px solid var(--rule); }
+    .s15-r .rk { font-family: var(--mono); font-size: 28px; color: var(--faint);
+                 width: 46px; flex: none; }
+    /* No bar column. The spread among the top eight methods is a few parts
+       in a thousand: a bar wide enough to fit the worst method makes the
+       best eight look identical, which is the opposite of what this table
+       is for. The figures carry it. */
+    .s15-r .nm { flex: 1; font-size: 28px; color: var(--dim); }
+    .s15-r .fm { width: 170px; flex: none; white-space: nowrap; font-family: var(--mono); font-size: 28px;
+                 color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
+    .s15-r .pr { width: 230px; flex: none; text-align: right;
+                 font-family: var(--mono); font-size: 28px; color: var(--faint); }
+    .s15-r .mp { width: 180px; flex: none; text-align: right;
+                 font-family: var(--mono); font-size: 28px; color: var(--dim);
+                 font-variant-numeric: tabular-nums; }
+    .s15-r.ours .nm, .s15-r.ours .mp { color: var(--blood); font-weight: 600; }
+    .s15-r.ours .rk, .s15-r.ours .fm, .s15-r.ours .pr { color: var(--flesh); }
+    .s15-r.cv .nm, .s15-r.cv .mp { color: var(--flesh); }
+    #s15-tb .hd .rk, #s15-tb .hd .nm, #s15-tb .hd .fm,
+    #s15-tb .hd .pr, #s15-tb .hd .mp {
+      font-family: var(--mono); font-size: 28px; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--flesh); font-weight: 500; }
+
+    #s15-gain { position: absolute; left: 192px; top: 836px; width: 1536px; z-index: 20; }
+    #s15-gain .in { display: flex; justify-content: space-between; width: 100%; }
+    #s15-gain .g { font-family: var(--mono); font-size: 28px; color: var(--ink);
+                   white-space: nowrap; }
+  </style>
+
+  <div id="root" data-composition-id="s15" data-width="1920" data-height="1080">
+    <div id="s15-mod" class="col clip" data-hold data-start="0" data-duration="45.22" data-track-index="0">
+      <div class="in"><span class="mod">M7</span><span class="lab">the comparison study</span></div>
+    </div>
+    <div id="s15-head" class="wide clip" data-start="1.0" data-duration="44.22" data-track-index="1">
+      <div class="in"><div class="disp sm">Eleven methods. One budget.</div></div>
+    </div>
+    <div id="s15-prot" class="wide clip" data-start="9.4" data-duration="35.82" data-track-index="2">
+      <div class="in"><div class="fig dimc">identical inputs, optimiser, batch size and epoch budget &nbsp;·&nbsp; each at its own best checkpoint &nbsp;·&nbsp; 1,298 held-out windows &nbsp;·&nbsp; mean point error, lower is better</div></div>
+    </div>
+
+    <div id="s15-tb" class="clip" data-start="11.0" data-duration="34.22" data-track-index="3">
+      <div class="in">
+        <div class="s15-r hd"><span class="rk"></span><span class="nm">method</span><span class="fm">family</span><span class="pr">parameters</span><span class="mp">MPE</span></div>
+        <div class="s15-r ours"><span class="rk">1</span><span class="nm">Ours &mdash; conditional diffusion</span><span class="fm">ours</span><span class="pr">16,318,467</span><span class="mp">0.00746</span></div>
+        <div class="s15-r"><span class="rk">2</span><span class="nm">MLP regressor</span><span class="fm">learned</span><span class="pr">157,443</span><span class="mp">0.00805</span></div>
+        <div class="s15-r"><span class="rk">3</span><span class="nm">LSTM (per-point)</span><span class="fm">learned</span><span class="pr">860,419</span><span class="mp">0.00806</span></div>
+        <div class="s15-r"><span class="rk">4</span><span class="nm">GRU (per-point)</span><span class="fm">learned</span><span class="pr">662,019</span><span class="mp">0.00809</span></div>
+        <div class="s15-r cv"><span class="rk">5</span><span class="nm">Constant velocity</span><span class="fm">classical</span><span class="pr">0</span><span class="mp">0.00821</span></div>
+        <div class="s15-r"><span class="rk">6</span><span class="nm">PointLSTM &mdash; the base paper</span><span class="fm">learned</span><span class="pr">336,131</span><span class="mp">0.00839</span></div>
+        <div class="s15-r"><span class="rk">7</span><span class="nm">Transformer, deterministic</span><span class="fm">learned</span><span class="pr">1,657,347</span><span class="mp">0.00929</span></div>
+        <div class="s15-r"><span class="rk">8</span><span class="nm">Zero motion &mdash; assume no change</span><span class="fm">classical</span><span class="pr">0</span><span class="mp">0.00940</span></div>
+        <div class="s15-r"><span class="rk">9</span><span class="nm">Constant acceleration</span><span class="fm">classical</span><span class="pr">0</span><span class="mp">0.01094</span></div>
+        <div class="s15-r"><span class="rk">10</span><span class="nm">Kalman filter, CV model</span><span class="fm">classical</span><span class="pr">0</span><span class="mp">0.01549</span></div>
+        <div class="s15-r"><span class="rk">11</span><span class="nm">Linear fit over the window</span><span class="fm">classical</span><span class="pr">0</span><span class="mp">0.02232</span></div>
+      </div>
+    </div>
+
+    <div id="s15-gain" class="clip" data-start="24.4" data-duration="20.82" data-track-index="4">
+      <div class="in">
+        <span class="g"><span class="red">+20.6 %</span> over zero motion</span>
+        <span class="g"><span class="red">+9.1 %</span> over constant velocity</span>
+        <span class="g"><span class="red">+7.3 %</span> over the next best</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s15-head .in", 1.0, 0.6);
+    e("#s15-prot .in", 9.4, 0.6);
+    tl.fromTo("#s15-tb .hd", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 10.6);
+
+    // The table builds from the bottom — worst first — so the eye arrives
+    // at our row last, which is also when the voice names it.
+    const rows = gsap.utils.toArray("#s15-tb .s15-r:not(.hd)").reverse();
+    rows.forEach((r, i) => {
+      tl.fromTo(r, { opacity: 0, x: -16 },
+        { opacity: 1, x: 0, duration: 0.4, ease: "power2.out" }, 11.0 + i * 0.52);
+    });
+
+    // Our row is the eleventh to arrive and the only one that lands rather
+    // than slides.
+    tl.fromTo("#s15-tb .s15-r.ours", { scale: 0.97 },
+      { scale: 1, duration: 0.45, ease: "power3.out" }, 16.2);
+
+    tl.fromTo("#s15-gain .g", { opacity: 0, y: 14 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out", stagger: 2.2 }, 24.4);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s15"] = tl;
+  </script>
+</template>

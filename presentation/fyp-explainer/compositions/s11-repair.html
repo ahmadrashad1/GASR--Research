@@ -1,0 +1,106 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s11-mod { top: 148px; z-index: 20; }
+    #s11-mod .mod { display: inline-block; margin-right: 20px; }
+    #s11-mod .lab { display: inline-block; vertical-align: 6px; }
+    #s11-head { top: 222px; z-index: 20; }
+
+    /* The whole repair, as it is written in the code. Four modules changed
+       one expression; nothing about the architecture, the loss, the
+       schedule or the optimiser moved. */
+    #s11-eq { position: absolute; left: 192px; top: 352px; width: 1536px;
+              z-index: 20; background: var(--panel); padding: 34px 40px; }
+    #s11-eq .ex { font-family: var(--mono); font-size: 40px; color: var(--ink);
+                  letter-spacing: .01em; }
+    #s11-eq .gl { font-size: 28px; color: var(--dim); margin-top: 16px; }
+
+    /* Recovery, as two numbers that were one number before. */
+    #s11-rec { position: absolute; left: 192px; top: 556px; width: 900px; z-index: 20; }
+    #s11-rec .r { display: flex; align-items: baseline; gap: 20px; padding: 9px 0;
+                  border-bottom: 1px solid var(--rule); }
+    #s11-rec .r .nm { flex: 1; font-size: 29px; color: var(--dim); }
+    #s11-rec .r .b4 { font-family: var(--mono); font-size: 29px; color: var(--dim);
+                      width: 150px; text-align: right; }
+    #s11-rec .r .af { font-family: var(--mono); font-size: 29px; color: var(--blood);
+                      font-weight: 600; width: 150px; text-align: right; }
+    #s11-rec .hd .nm, #s11-rec .hd .b4, #s11-rec .hd .af {
+      font-family: var(--mono); font-size: 28px; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--flesh); }
+
+    /* Rank, moved. */
+    #s11-rank { position: absolute; left: 1160px; top: 556px; width: 568px; z-index: 20; }
+    #s11-rank .old { font-weight: 600; font-size: 92px; color: var(--dim);
+                     display: inline-block; }
+    #s11-rank .arr { font-size: 54px; color: var(--rule); display: inline-block;
+                     margin: 0 22px; vertical-align: 14px; }
+    #s11-rank .new { font-weight: 600; font-size: 92px; color: var(--blood);
+                     display: inline-block; }
+    #s11-foot { top: 858px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s11" data-width="1920" data-height="1080">
+    <div id="s11-mod" class="col clip" data-hold data-start="0" data-duration="21.53" data-track-index="0">
+      <div class="in"><span class="mod">M5</span><span class="lab">the repair</span></div>
+    </div>
+    <div id="s11-head" class="wide clip" data-start="0.9" data-duration="20.63" data-track-index="1">
+      <div class="in"><div class="disp sm">Representation, not architecture.</div></div>
+    </div>
+
+    <div id="s11-eq" class="clip" data-start="3.6" data-duration="17.93" data-track-index="2">
+      <div class="in">
+        <div class="ex">c<sub>w</sub> &nbsp;=&nbsp; [ <span class="red">(G<sub>t&minus;W+w</sub> &minus; G<sub>t</sub>) &middot; s<sub>c</sub></span> &nbsp;&#8214;&nbsp; G<sub>t</sub> ]</div>
+        <div class="gl">Motion relative to the most recent frame, rescaled to unit variance &mdash; with the absolute frame kept alongside it, so deformation that varies across the tissue stays representable.</div>
+      </div>
+    </div>
+
+    <div id="s11-rec" class="clip" data-start="10.4" data-duration="11.13" data-track-index="3">
+      <div class="in">
+        <div class="r hd"><span class="nm">at k = 1</span><span class="b4">before</span><span class="af">after</span></div>
+        <div class="r"><span class="nm">direction &mdash; cosine similarity</span><span class="b4">0.707</span><span class="af">0.707</span></div>
+        <div class="r"><span class="nm">magnitude &mdash; ratio to truth</span><span class="b4">&asymp; 0</span><span class="af">0.963</span></div>
+      </div>
+    </div>
+
+    <div id="s11-rank" class="clip" data-start="15.4" data-duration="6.13" data-track-index="4">
+      <div class="in">
+        <span class="old">8th</span><span class="arr">&rarr;</span><span class="new">1st</span>
+        <div class="lab" style="margin-top: 6px">of 11 methods, retrained once</div>
+      </div>
+    </div>
+
+    <div id="s11-foot" class="wide clear clip" data-start="17.6" data-duration="3.93" data-track-index="5">
+      <div class="in"><div class="body sm dim">Tuning would never have found it. <span class="tis">Separating direction from magnitude</span> did.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    e("#s11-head .in", 0.9, 0.6);
+    e("#s11-eq .ex", 3.6, 0.6);
+    e("#s11-eq .gl", 5.4, 0.55);
+
+    tl.fromTo("#s11-rec .r", { opacity: 0, x: -16 },
+      { opacity: 1, x: 0, duration: 0.45, ease: "power2.out", stagger: 0.5 }, 10.4);
+
+    // The rank does not slide along a scale: the old place is shown, then
+    // replaced, because that is what one retraining did to it.
+    tl.fromTo("#s11-rank .old", { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power1.out" }, 15.4);
+    tl.fromTo("#s11-rank .arr", { opacity: 0, x: -12 },
+      { opacity: 1, x: 0, duration: 0.4, ease: "power2.out" }, 16.0);
+    tl.fromTo("#s11-rank .new", { opacity: 0, scale: 0.86 },
+      { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 16.4);
+    tl.fromTo("#s11-rank .lab", { opacity: 0 },
+      { opacity: 1, duration: 0.45, ease: "power1.out" }, 17.0);
+
+    e("#s11-foot .in", 17.6, 0.6);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s11"] = tl;
+  </script>
+</template>

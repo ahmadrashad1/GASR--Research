@@ -1,0 +1,59 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s4-lab { top: 128px; } #s4-q { top: 166px; }
+    #s4-eq { position: absolute; left: 120px; top: 356px; width: 1300px; z-index: 20;
+             background: #f7f3f2; border-left: 3px solid #a85a4a; padding: 30px 34px; }
+    #s4-eq .e { font-family: var(--mono); font-size: 38px; color: #2a1412; letter-spacing: 0; }
+    #s4-eq .n { font-family: var(--mono); font-size: 34px; color: #6f5b58; margin-top: 14px; }
+    /* A 0.6em subscript on 34 px lands at 20 px, under the reading floor. These
+       are symbols the viewer has to read, so they get 0.82em and no less. */
+    #s4-eq sub { font-size: .82em; }
+    #s4-body { top: 534px; width: 1180px; }
+    #s4-stats { position: absolute; left: 120px; top: 690px; display: flex; gap: 120px; z-index: 20; }
+    .s4-stat .v { font-weight: 600; font-size: 82px; color: #2a1412; letter-spacing: -.03em; }
+    .s4-stat .l { margin-top: 6px; }
+    #s4-out { top: 860px; }
+  </style>
+
+  <div id="root" data-composition-id="s4" data-width="1920" data-height="1080">
+    <div id="s4-lab" class="col clip" data-start="0" data-duration="18" data-track-index="0">
+      <div class="s4-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s4-q" class="qblock clip" data-start="0.1" data-duration="17.9" data-track-index="1">
+      <div class="s4-in"><div class="q">“What did you change, and why is that the right change?”</div></div>
+    </div>
+
+    <div id="s4-eq" class="clip" data-start="2.6" data-duration="15.4" data-track-index="2">
+      <div class="s4-in">
+        <div class="e">c<sub>w</sub> = [ (G<sub>t−W+w</sub> − G<sub>t</sub>) · s<sub>c</sub> ‖ G<sub>t</sub> ]</div>
+        <div class="n">s<sub>c</sub> = 1 / σ(G<sub>·</sub> − G<sub>t</sub>)</div>
+      </div>
+    </div>
+
+    <div id="s4-body" class="col clip" data-hold data-start="5.2" data-duration="12.8" data-track-index="3">
+      <div class="s4-in"><div class="body">Motion relative to the most recent frame, rescaled to <span class="red">unit variance</span>, with the absolute position kept alongside it as an anchor so spatially varying deformation stays representable.</div></div>
+    </div>
+
+    <div id="s4-stats" class="clip" data-start="9.6" data-duration="8.4" data-track-index="4">
+      <div class="s4-stat" id="s4-st1"><div class="v">0.707</div><div class="l lab">direction agreement at k = 1</div></div>
+      <div class="s4-stat" id="s4-st2"><div class="v">0.963</div><div class="l lab">magnitude ratio — was ≈ 0</div></div>
+    </div>
+
+    <div id="s4-out" class="col clip" data-hold data-start="12.6" data-duration="5.4" data-track-index="5">
+      <div class="s4-in"><div class="disp sm">Both components recovered.<br />The earlier model recovered <span class="red">one</span>.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s4-lab .s4-in", 0); e("#s4-q .s4-in", 0.1); e("#s4-eq .s4-in", 2.6);
+    e("#s4-body .s4-in", 5.2);
+    tl.fromTo("#s4-st1", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 9.6);
+    tl.fromTo("#s4-st2", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 9.8);
+    e("#s4-out .s4-in", 12.6);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

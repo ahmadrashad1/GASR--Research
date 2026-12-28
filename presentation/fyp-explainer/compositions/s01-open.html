@@ -1,0 +1,78 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    /* The real frame, held crisp. No grade, no veil: the opener's whole
+       job is that this is an actual recording, not an illustration. */
+    #s01-frame { position: absolute; left: 192px; top: 100px;
+                 width: 1536px; height: 500px; z-index: 12;
+                 background: var(--panel); overflow: hidden; }
+    #s01-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    #s01-read  { top: 628px; z-index: 20; }
+    #s01-read .fig { display: inline-block; margin-right: 34px; }
+    #s01-retro { top: 712px; z-index: 20; }
+    #s01-q     { top: 822px; z-index: 20; }
+    #s01-id    { top: 992px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s01" data-width="1920" data-height="1080">
+    <div id="s01-frame" class="clip" data-start="0" data-duration="28.02" data-track-index="0">
+      <div class="in"><img src="assets/endoscope.jpg" alt="a frame from a laparoscopic recording" /></div>
+    </div>
+
+    <!-- Beat 1. Not the narration restated: the latency drawn as a readout,
+         so the viewer sees the gap the voice is describing. -->
+    <div id="s01-read" class="col clip" data-start="2.4" data-duration="25.62" data-track-index="1">
+      <div class="in">
+        <span class="fig dimc">t = 39.47 s&nbsp;&nbsp;tissue</span>
+        <span class="fig dimc">t = 39.51 s&nbsp;&nbsp;screen</span>
+        <span class="fig red">&Delta; 40 ms already gone</span>
+      </div>
+    </div>
+
+    <!-- Beat 2. One word. -->
+    <div id="s01-retro" class="col clip" data-start="11.6" data-duration="16.42" data-track-index="2">
+      <div class="in"><div class="disp">Retrospective.</div></div>
+    </div>
+
+    <!-- Beat 3. The question the project exists to ask. -->
+    <div id="s01-q" class="col clip" data-start="19.5" data-duration="8.52" data-track-index="3">
+      <div class="in">
+        <div class="q">Where will this tissue be, three frames from now?</div>
+        <div class="q" style="margin-top: 10px">And how sure can we be?</div>
+      </div>
+    </div>
+
+    <div id="s01-id" class="wide clip" data-start="0.6" data-duration="27.42" data-track-index="4">
+      <div class="in"><div class="lab dim">S26-017-R-GASR &nbsp;·&nbsp; FAST NUCES Islamabad</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: d || 0.55, ease: "power2.out" }, at);
+
+    // The frame is on screen in the very first frame of the film, with no
+    // entrance: frame 0 is the thumbnail on every player, and a fade from
+    // nothing makes that thumbnail blank. It sits alone for two seconds,
+    // because the claim only matters if this is a real recording.
+    tl.fromTo("#s01-frame .in", { scale: 1.012 },
+      { scale: 1, duration: 1.4, ease: "power2.out" }, 0);
+
+    e("#s01-id .in", 0.6, 0.7);
+    e("#s01-read .in", 2.4);
+    e("#s01-retro .in", 11.6, 0.6);
+
+    // The question lands a beat after the voice begins it, and the second
+    // line waits for the second sentence.
+    tl.fromTo("#s01-q .q:first-child", { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 19.5);
+    tl.fromTo("#s01-q .q:last-child", { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 23.4);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s01"] = tl;
+  </script>
+</template>

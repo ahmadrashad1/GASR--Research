@@ -1,0 +1,53 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s21-kick { top: 268px; z-index: 20; }
+    #s21-claim { position: absolute; left: 192px; top: 400px; width: 1380px; z-index: 20; }
+    #s21-claim .pre { font-size: 36px; color: var(--dim); margin-bottom: 18px; }
+    #s21-claim .l { font-weight: 600; font-size: 56px; line-height: 1.16;
+                    letter-spacing: -.012em; color: var(--ink); }
+    #s21-claim .l.red { color: var(--blood); margin-top: 22px; }
+    /* Full action-safe width and lifted clear of the tracked anchor in the
+       lower right: at 1380 px each credit line wrapped its last name onto a
+       second line and ran into the anchor's label. */
+    #s21-cred { position: absolute; left: 192px; top: 792px; width: 1536px; z-index: 20; }
+    #s21-cred .lab { display: block; margin-bottom: 10px; }
+  </style>
+
+  <div id="root" data-composition-id="s21" data-width="1920" data-height="1080">
+    <div id="s21-kick" class="wide clip" data-hold data-start="0" data-duration="22.83" data-track-index="0">
+      <div class="in"><div class="disp sm dimc">Ten modules. One claim.</div></div>
+    </div>
+
+    <div id="s21-claim" class="clip" data-start="5.7" data-duration="17.13" data-track-index="1">
+      <div class="pre">From monocular surgical video, with no clinical labels at all &mdash;</div>
+      <div class="l">tissue motion one to three frames ahead can be predicted better than any baseline we could find.</div>
+      <div class="l red">And the system knows how far to trust itself.</div>
+    </div>
+
+    <div id="s21-cred" class="clip" data-start="17.4" data-duration="5.43" data-track-index="2">
+      <div class="in">
+        <span class="lab dim">Ahmad Rashad 22i-1175 &nbsp;·&nbsp; Shehroz Kashif 22i-0771 &nbsp;·&nbsp; Humair Khan 22i-2632</span>
+        <span class="lab dim">S26-017-R-GASR &nbsp;·&nbsp; supervised by Dr Akhtar Jamil &nbsp;·&nbsp; FAST NUCES Islamabad</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+    // The claim arrives in the order it is spoken: the condition, then the
+    // result, then the part no baseline in the comparison can offer.
+    e("#s21-claim .pre", 5.7, 0.6);
+    e("#s21-claim .l:not(.red)", 7.4, 0.7);
+    e("#s21-claim .l.red", 14.4, 0.7);
+
+    e("#s21-cred .in", 17.4, 0.7);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s21"] = tl;
+  </script>
+</template>

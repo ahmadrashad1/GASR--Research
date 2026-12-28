@@ -1,0 +1,36 @@
+% Use-case diagram for the Software Requirements Specification, drawn with the
+% template's own tikz-uml package and its default colours. Each use case names the
+% modules, and so the functional requirements (FR1--FR8), it exercises.
+% No hyphenation inside the ellipses; the setting is local to the enclosing figure.
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\begin{tikzpicture}[font=\small]
+  \umlactor[x=-1.9, y=-7.2]{Research team}
+  \umlactor[x=18.1, y=-7.2]{Clinical viewer}
+
+  \begin{umlsystem}[x=0, y=0, fill=white]{GASR pipeline and demonstrator}
+    % Left column: what the research team does.
+    \umlusecase[x=3.2, y=-1.0, width=4.4cm, name=prep]  {Preprocess and reconstruct (M1--M2)}
+    \umlusecase[x=3.2, y=-3.0, width=4.4cm, name=win]   {Extract geometry and windows (M3--M4)}
+    \umlusecase[x=3.2, y=-5.0, width=4.4cm, name=train] {Train the diffusion model (M5)}
+    \umlusecase[x=3.2, y=-8.8, width=4.4cm, name=eval]  {Predict and compare with baselines (M6--M7)}
+    \umlusecase[x=3.2, y=-10.8, width=4.4cm, name=study] {Sensitivity and image-space studies (M8, M10)}
+    \umlusecase[x=3.2, y=-12.8, width=4.4cm, name=export]{Export the demonstrator (M9)}
+    % Included behaviour.
+    \umlusecase[x=8.6, y=-6.9, width=2.4cm, name=gates] {Run the release gates}
+    % Right column: what a clinical viewer does with the demonstrator.
+    \umlusecase[x=13.8, y=-3.8, width=3.3cm, name=view]  {Step through scenes offline}
+    \umlusecase[x=13.8, y=-5.8, width=3.3cm, name=hzn]   {Change the prediction horizon}
+    \umlusecase[x=13.8, y=-7.8, width=3.3cm, name=live]  {Request a live prediction}
+    \umlusecase[x=13.8, y=-10.2, width=3.3cm, name=login] {Sign in to the local server}
+  \end{umlsystem}
+
+  \foreach \u in {prep, win, train, eval, study, export} {
+    \umlassoc{Research team}{\u}
+  }
+  \umlinclude{train}{gates}
+
+  \foreach \u in {view, hzn, live} {
+    \umlassoc{Clinical viewer}{\u}
+  }
+  \umlinclude{live}{login}
+\end{tikzpicture}

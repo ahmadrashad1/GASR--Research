@@ -1,0 +1,65 @@
+% System architecture: the ten modules and what passes between them.
+% Fills follow the template's tikz-uml defaults: blue!20 for a process (a module),
+% yellow!20 for data (an artefact a module writes). Every count is a macro from
+% generated_macros.tex, so the diagram cannot disagree with the result files.
+% No hyphenation inside the boxes; the setting is local to the enclosing figure.
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\begin{tikzpicture}[
+    font=\small,
+    module/.style={draw, fill=blue!20, rounded corners=2pt, minimum height=0.85cm,
+                   text width=6.2cm, align=center},
+    data/.style={draw, fill=yellow!20, minimum height=0.75cm, text width=6.2cm,
+                 align=center},
+    eval/.style={draw, fill=blue!20, rounded corners=2pt, minimum height=1.25cm,
+                 text width=2.95cm, align=center},
+    flow/.style={-{Stealth[length=2.2mm]}, thick},
+    lbl/.style={right, font=\footnotesize\itshape, xshift=1mm},
+    node distance=0.62cm]
+
+  \node[data]   (video) {Monocular laparoscopic recording};
+  \node[module, below=of video] (m1) {\textbf{M1} Video preprocessing};
+  \node[module, below=of m1]    (m2) {\textbf{M2} Dynamic 4D Gaussian reconstruction};
+  \node[module, below=of m2]    (m3) {\textbf{M3} 4D geometry extraction};
+  \node[module, below=of m3]    (m4) {\textbf{M4} Self-supervised windowing};
+  \node[module, below=of m4]    (m5) {\textbf{M5} Conditional diffusion model};
+  \node[module, below=of m5]    (m6) {\textbf{M6} Prediction, rollout and uncertainty};
+
+  \draw[flow] (video) -- node[lbl] {video frames} (m1);
+  \draw[flow] (m1) -- node[lbl] {frames, tool masks, depth prior} (m2);
+  \draw[flow] (m2) -- node[lbl] {deformable Gaussian field} (m3);
+  \draw[flow] (m3) -- node[lbl] {\numAnchors{} anchors per frame, identity preserved} (m4);
+  \draw[flow] (m4) -- node[lbl] {\numTrainWindows{} training windows; labels from the
+                                 recording's own future} (m5);
+  \draw[flow] (m5) -- node[lbl] {epoch-\ckptEpoch{} checkpoint; \numQualityTests{}
+                                 release gates recorded} (m6);
+
+  % The four modules that evaluate, show and validate what M5/M6 produce.
+  \node[eval, below=1.35cm of m6, xshift=-5.15cm] (m7)  {\textbf{M7} Baseline\\comparison};
+  \node[eval, right=0.45cm of m7]                 (m8)  {\textbf{M8} Sensitivity\\study};
+  \node[eval, right=0.45cm of m8]                 (m9)  {\textbf{M9} Demonstrator\\and server};
+  \node[eval, right=0.45cm of m9]                 (m10) {\textbf{M10} Image-space\\validation};
+
+  \coordinate (fan) at ($(m6.south)+(0,-0.6)$);
+  \draw[thick] (m6.south) -- (fan);
+  \foreach \m in {m7, m8, m9, m10} {
+    \draw[flow] (fan) -| (\m.north);
+  }
+  \node[right, font=\footnotesize\itshape] at ($(fan)+(0.05,0.32)$)
+       {predictions, spread $\sigma$};
+
+  \node[data, text width=13.25cm, anchor=north] (json)
+       at ($(m7.south)!0.5!(m10.south)+(0,-0.7)$)
+       {Result files (\texttt{results/*.json}) $\rightarrow$ this report, the
+        manuscript and the decks, through one generator};
+  \foreach \m in {m7, m8, m10} { \draw[flow] (\m.south) -- (\m.south |- json.north); }
+
+  % Braces naming the three stages of the system overview.
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+       ($(m1.north west)+(-0.25,0.05)$) -- ($(m4.south west)+(-0.25,-0.05)$)
+       node[midway, left=6pt, text width=2.3cm, align=right, font=\footnotesize]
+       {Data, with no label of any kind};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+       ($(m5.north west)+(-0.25,0.05)$) -- ($(m6.south west)+(-0.25,-0.05)$)
+       node[midway, left=6pt, text width=2.3cm, align=right, font=\footnotesize]
+       {Learn and query};
+\end{tikzpicture}

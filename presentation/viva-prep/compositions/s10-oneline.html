@@ -1,0 +1,40 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    /* Back to where it started: the anchor the root has held for three minutes,
+       and the only two numbers that matter about it. */
+    #s10-pair { position: absolute; left: 120px; top: 358px; display: flex; gap: 140px; z-index: 20; }
+    .s10-n .v { font-weight: 600; font-size: 132px; letter-spacing: -.03em; color: #2a1412; }
+    .s10-n .v.red { color: #d62828; }
+    .s10-n .l { margin-top: 8px; }
+    #s10-line { top: 620px; width: 1500px; }
+    #s10-sub  { top: 816px; width: 1500px; }
+    #s10-foot { position: absolute; left: 120px; top: 980px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s10" data-width="1920" data-height="1080">
+    <div id="s10-pair" class="clip" data-start="0" data-duration="14" data-track-index="0">
+      <div class="s10-n" id="s10-n1"><div class="v">0.88 px</div><div class="l lab">the tissue moved</div></div>
+      <div class="s10-n" id="s10-n2"><div class="v red">0.55 px</div><div class="l lab">we were wrong by</div></div>
+    </div>
+    <div id="s10-line" class="col clip" data-start="3.4" data-duration="10.6" data-track-index="1">
+      <div class="s10-in"><div class="disp">A measurable and significant part<br />of a <span class="red">sub-pixel</span> quantity.</div></div>
+    </div>
+    <div id="s10-sub" class="col clip" data-start="6.4" data-duration="7.6" data-track-index="2">
+      <div class="s10-in"><div class="body dim">Not a solved problem. That sentence is the paper, and it is the answer to most of the questions.</div></div>
+    </div>
+    <div id="s10-foot" class="clip" data-hold data-start="9.0" data-duration="5.0" data-track-index="3">
+      <div class="s10-in"><div class="lab" style="color:#6f5b58">S26-017-R-GASR · every figure read from results/*.json</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    tl.fromTo("#s10-n1", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 0);
+    tl.fromTo("#s10-n2", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" }, 0.7);
+    e("#s10-line .s10-in", 3.4); e("#s10-sub .s10-in", 6.4); e("#s10-foot .s10-in", 9.0);
+    window.__timelines["s10"] = tl;
+  </script>
+</template>

@@ -1,0 +1,97 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+    #s6-lab { top: 128px; } #s6-q { top: 166px; }
+    /* Three curves against rollout step, from the rollout block of
+       module6_metrics.json. The plot takes the full width: squeezed into half
+       a frame the three lines bunch and the crossing — the only thing this
+       shot exists to show — stops being visible. */
+    #s6-plot { position: absolute; left: 120px; top: 298px; width: 1420px; height: 330px; z-index: 20; }
+    #s6-plot svg { width: 100%; height: 100%; overflow: visible; }
+    .s6-ax { stroke: #e3dad8; stroke-width: 1; }
+    /* These sit past the plot's right edge, so without nowrap they size to the
+       negative space left over and break every word onto its own line. */
+    .s6-ll { position: absolute; white-space: nowrap; font-family: var(--mono);
+             font-size: 28px; letter-spacing: .06em; }
+    #s6-lbl-cv   { left: 1448px; top: -12px; color: #a85a4a; }
+    #s6-lbl-ours { left: 1448px; top: 92px;  color: #d62828; }
+    #s6-lbl-zero { left: 1448px; top: 136px; color: #6f5b58; }
+    #s6-xl { position: absolute; left: 0; top: 342px; }
+    #s6-k1 { position: absolute; left: 120px; top: 700px; width: 700px; z-index: 20; }
+    #s6-k1 .v { font-family: var(--mono); font-size: 32px; color: #2a1412; margin-bottom: 10px; }
+    #s6-own { position: absolute; left: 900px; top: 686px; width: 700px; z-index: 20; }
+    #s6-use  { top: 874px; width: 1620px; }
+    #s6-use2 { top: 952px; width: 1620px; }
+  </style>
+
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080">
+    <div id="s6-lab" class="col clip" data-start="0" data-duration="20" data-track-index="0">
+      <div class="s6-in"><div class="lab">asked as</div></div>
+    </div>
+    <div id="s6-q" class="qblock clip" data-start="0.1" data-duration="19.9" data-track-index="1">
+      <div class="s6-in"><div class="q">“Constant velocity beats you at one frame. Why is that not fatal?”</div></div>
+    </div>
+
+    <div id="s6-plot" class="clip" data-start="3.4" data-duration="16.6" data-track-index="2">
+      <svg viewBox="0 0 980 330" preserveAspectRatio="none">
+        <line class="s6-ax" x1="0" y1="330" x2="980" y2="330" />
+        <line class="s6-ax" x1="0" y1="0" x2="0" y2="330" />
+        <line id="s6-cross" class="s6-ax" x1="436" y1="0" x2="436" y2="330" stroke-dasharray="4 6" />
+        <polyline id="s6-p-cv"   points="0,309 109,276 218,243 327,198 436,162 545,124 654,91 763,61 872,35 980,8"
+                  fill="none" stroke="#a85a4a" stroke-width="3"
+                  style="stroke-dasharray:1200;stroke-dashoffset:1200" />
+        <polyline id="s6-p-ours" points="0,314 109,291 218,266 327,236 436,208 545,183 654,162 763,142 872,125 980,111"
+                  fill="none" stroke="#d62828" stroke-width="4"
+                  style="stroke-dasharray:1200;stroke-dashoffset:1200" />
+        <polyline id="s6-p-zero" points="0,307 109,281 218,258 327,233 436,208 545,190 654,175 763,162 872,150 980,140"
+                  fill="none" stroke="#6f5b58" stroke-width="2.5"
+                  style="stroke-dasharray:1200;stroke-dashoffset:1200" />
+      </svg>
+      <div id="s6-lbl-cv" class="s6-ll">const. velocity</div>
+      <div id="s6-lbl-ours" class="s6-ll">ours</div>
+      <div id="s6-lbl-zero" class="s6-ll">zero motion</div>
+      <div id="s6-xl" class="lab" style="color:#6f5b58">rollout step  1 → 10 &nbsp;·&nbsp; chamfer distance</div>
+    </div>
+
+    <div id="s6-k1" class="clip" data-start="6.0" data-duration="14.0" data-track-index="3">
+      <div class="s6-in">
+        <div class="lab" style="margin-bottom:12px">one frame ahead</div>
+        <div class="v"><span class="tis">constant velocity</span>&nbsp;&nbsp;0.00300</div>
+        <div class="v"><span class="red">ours</span>&nbsp;&nbsp;0.00311</div>
+      </div>
+    </div>
+    <div id="s6-own" class="clip" data-start="8.6" data-duration="11.4" data-track-index="4">
+      <div class="s6-in"><div class="disp sm">It does beat us.<br />We say so <span class="red">first</span>.</div></div>
+    </div>
+    <div id="s6-use" class="col clip" data-start="11.4" data-duration="8.6" data-track-index="5">
+      <div class="s6-in"><div class="body">By step five, doing nothing beats it. Straight-line extrapolation diverges; we do not.</div></div>
+    </div>
+    <div id="s6-use2" class="col clip" data-hold data-start="14.6" data-duration="5.4" data-track-index="6">
+      <div class="s6-in"><div class="body">Where a learned prior pays is the <em>horizon</em>, not the architecture. Here: <span class="red">one to three frames</span>.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.47, ease: "power2.out" }, at);
+    e("#s6-lab .s6-in", 0); e("#s6-q .s6-in", 0.1);
+
+    // The dash state is authored in CSS, not set at position 0 here: a
+    // zero-duration set inside a paused timeline is fragile under seek-back.
+    // The three curves draw together so the crossing happens in front of the
+    // viewer rather than arriving as a finished picture with a marker on it.
+    ["#s6-p-ours", "#s6-p-cv", "#s6-p-zero"].forEach((s, i) =>
+      tl.fromTo(s, { strokeDashoffset: 1200 },
+        { strokeDashoffset: 0, duration: 2.4, ease: "power1.inOut" }, 3.4 + i * 0.12));
+    tl.fromTo("#s6-xl", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 4.2);
+    tl.fromTo("#s6-lbl-cv", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 5.6);
+    tl.fromTo("#s6-lbl-ours", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 5.8);
+    tl.fromTo("#s6-lbl-zero", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 6.0);
+    tl.fromTo("#s6-cross", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 10.6);
+
+    e("#s6-k1 .s6-in", 6.0); e("#s6-own .s6-in", 8.6);
+    e("#s6-use .s6-in", 11.4); e("#s6-use2 .s6-in", 14.6);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

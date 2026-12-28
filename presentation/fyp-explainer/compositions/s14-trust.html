@@ -1,0 +1,65 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff; }
+
+    #s14-mod { top: 148px; z-index: 20; }
+    #s14-mod .mod { display: inline-block; margin-right: 20px; }
+    #s14-mod .lab { display: inline-block; vertical-align: 6px; }
+
+    #s14-r { position: absolute; left: 192px; top: 268px; width: 700px; z-index: 20; }
+    #s14-r .num { font-size: 190px; }
+    #s14-sub { position: absolute; left: 192px; top: 520px; width: 700px; z-index: 20; }
+
+    #s14-figs { position: absolute; left: 1000px; top: 300px; width: 728px; z-index: 20; }
+    #s14-figs .r { display: flex; align-items: baseline; gap: 18px;
+                   padding: 10px 0; border-bottom: 1px solid var(--rule); }
+    #s14-figs .r .nm { flex: 1; font-size: 28px; color: var(--dim); }
+    #s14-figs .r .vl { font-family: var(--mono); font-size: 28px; color: var(--ink);
+                       font-variant-numeric: tabular-nums; }
+    #s14-figs .r.win .nm, #s14-figs .r.win .vl { color: var(--blood); font-weight: 600; }
+    #s14-only { position: absolute; left: 1000px; top: 540px; width: 728px; z-index: 20; }
+  </style>
+
+  <div id="root" data-composition-id="s14" data-width="1920" data-height="1080">
+    <div id="s14-mod" class="col clip" data-hold data-start="0" data-duration="12.54" data-track-index="0">
+      <div class="in"><span class="mod">M6</span><span class="lab">how far to trust it</span></div>
+    </div>
+
+    <div id="s14-r" class="clip" data-start="0.9" data-duration="11.64" data-track-index="1">
+      <div class="in"><div class="num red">0.76</div></div>
+    </div>
+    <div id="s14-sub" class="clip" data-start="2.2" data-duration="10.34" data-track-index="2">
+      <div class="in"><div class="body">correlation between the model&rsquo;s own spread and the error it <span class="red">actually makes</span></div></div>
+    </div>
+
+    <div id="s14-figs" class="clip" data-start="4.6" data-duration="7.94" data-track-index="3">
+      <div class="in">
+        <div class="r"><span class="nm">mean spread over 5 drawn futures</span><span class="vl">0.001201</span></div>
+        <div class="r"><span class="nm">mean single hypothesis &mdash; CD</span><span class="vl">0.007092</span></div>
+        <div class="r win"><span class="nm">best of the five &mdash; CD</span><span class="vl">0.005352</span></div>
+      </div>
+    </div>
+    <div id="s14-only" class="clip" data-start="8.2" data-duration="4.34" data-track-index="4">
+      <div class="in"><div class="body sm dim">24.5 % better than the mean, if something downstream can choose.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const e = (sel, at, d) => tl.fromTo(sel, { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: d || 0.5, ease: "power2.out" }, at);
+
+
+    // The number is the shot. It lands once, large, and holds.
+    tl.fromTo("#s14-r .in", { opacity: 0, scale: 0.9 },
+      { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 0.9);
+    e("#s14-sub .in", 2.2, 0.55);
+
+    tl.fromTo("#s14-figs .r", { opacity: 0, x: -14 },
+      { opacity: 1, x: 0, duration: 0.42, ease: "power2.out", stagger: 0.5 }, 4.6);
+    e("#s14-only .in", 8.2, 0.55);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["s14"] = tl;
+  </script>
+</template>
